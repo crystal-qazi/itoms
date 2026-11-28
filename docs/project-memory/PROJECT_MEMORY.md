@@ -1,7 +1,7 @@
 # ITOMS — Master Project Memory
 
 **Last synchronized:** 2026-11-28  
-**Status:** Planning baseline finalized; Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (current head `993831316e44aaa3aeeacaec8c05959c443dd465` passed CI run `46150224980`); historical decision traceability and manual/operational release gates remain open.  
+**Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (recorded code head `993831316e44aaa3aeeacaec8c05959c443dd465` passed CI run `46150224980`).  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
 > This is the living project memory summary. Read [MEMORY_POLICY.md](./MEMORY_POLICY.md) before every ITOMS task. This file is updated after each task.
@@ -55,7 +55,7 @@ The user wants three specialist skills retained as standing standards for ChatGP
 ### 4.3 Full-Stack Engineer
 - Skill: `itoms-fullstack-engineer`
 - Version: **v1.0.0**
-- Status: **29 planning decisions finalized**; package/ZIP preparation and validation were still pending in the latest recovered status.
+- Status: **29 planning decisions finalized**; the source package is consolidated and repository-content consistency checks passed. ZIP distribution, local installation and representative-module validation remain pending.
 - Known scope: Flask/Python, native MySQL, API design, architecture, performance, testing, documentation, deployment, and ITOMS integration.
 - Apply the finalized 29 decisions; recover their exact individual text from the skill/decision source before making detailed claims.
 
@@ -106,7 +106,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 8. **Service Request security/concurrency evidence:** CI-verified MySQL tests now cover cross-scope read denial and HTTP mutation denial (PRs #1, #2, #4); audit rollback for request creation, comments, assignment and status plus notification/outbox atomicity (PRs #1, #5, #6, #8, #9); two-connection competing status transitions with stale-transition rejection (PR #11); concurrent outbox claims using `FOR UPDATE SKIP LOCKED` with disjoint batches (PR #13); four-worker stale-claim recovery with exactly-once retry increments and audit events (PR #16); and eight-worker outbox claim contention across 80 rows with disjoint batches (PR #18). PR #16 also adds migration 044 and forces the recovery query onto its composite index. Required `python-quality` and `mysql-migrations` jobs passed for all code-test PRs. See `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md` and `docs/architecture/NOTIFICATIONS.md`. Remaining gates are broader cross-service sustained load/deadlock testing, accessibility review/scanning, operational worker/backlog alerting and supervision, production deployment/backup/restore validation, and deciding whether dedicated dashboards/aggregate analytics are needed.
 9. **Migration count:** Resolved. The complete Git tree contains exactly 44 SQL migration files under `itoms/db/migrations/versions/`, numbered consecutively `001`–`044`. README was corrected through PR [#3](https://github.com/crystal-qazi/itoms/pull/3), merged to `feature/itoms-foundation` as squash commit `cadf80cedd6b40febc7738c2d98a7de34351c1e3`. This was a documentation-only change; no CI workflow was triggered for the docs-only branch.
 10. **Full questionnaire/Full-Stack decision history:** Exact Q1–Q275 selections/rationales still require source backfill. For Full-Stack Decisions 1–29, 29 selections are now traceable; D5–D14 and D17–D20 and D26 were newly formulated clarifications, not recovered historical question wording. Do not reconstruct by guess.
-11. **Full-stack skill package:** The v1.0.0 skill and references are present in the feature branch. A separately generated/validated ZIP package is not confirmed by this review.
+11. **Full-stack skill package:** The v1.0.0 source package is consolidated on `feature/itoms-foundation`; all six package documents (`SKILL.md`, `README.md`, decision baseline, engineering playbook, reusable patterns and validation checklist) were fetched back from GitHub. Repository-content consistency checks passed for the 29 decision rows, D4 MySQL DBMS, D26 Option 3, provenance counts, file references and reusable-pattern integration. A downloadable ZIP has not been generated/verified. See [FULLSTACK_SKILL_PACKAGE_STATUS.md](./FULLSTACK_SKILL_PACKAGE_STATUS.md).
 12. **Production status:** No production readiness or release approval is established. Continue module-level specialist validation and safe deployment gates.
 
 ## 8. Constraints and working preferences
@@ -130,7 +130,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - [x] Resolve the README migration-count discrepancy: 44 SQL migrations exist, numbered `001`–`044`; README corrected and merged.
 - [ ] Complete the remaining Service Request manual accessibility/browser QA, broad load/deadlock, worker operations, production configuration, deployment and backup/restore gates in `IMPLEMENTATION_REVIEW_2026-11-28.md`.
 - [ ] Verify local agent skill installation/configuration for OpenCode, Qoder and Hermes.
-- [ ] If a distributable Full-Stack skill ZIP is still desired, prepare and validate it; the source skill package already exists on the feature branch.
+- [ ] Generate and validate a distributable Full-Stack skill ZIP; source package is consolidated and repository-content checks passed on the feature branch.
 
 ## 10. Change log
 
@@ -415,3 +415,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - User selected **Option 3 — Comprehensive Reusable Engineering Patterns**: documented templates, shared utilities, coding conventions, reference implementations and consistency checks.
 - This does not add a centrally governed pattern library, automated architectural enforcement or mandatory pattern-compliance validation from Option 4.
 - Decision traceability now records all 29 of 29 selected decisions (14 historically recovered and fifteen newly formulated clarifications: D5–D14, D17–D20 and D26). The Full-Stack decision-selection sequence is complete; exact historical wording for newly formulated clarifications remains unrecovered.
+
+### 2026-11-28 — Full-Stack Engineer v1.0.0 source package consolidated and verified
+- Consolidated the skill package on `feature/itoms-foundation` against all 29 selected Full-Stack decisions, including the user's D26 Option 3 selection.
+- Added `references/reusable-patterns.md` with documented Flask, service, native-MySQL repository/transaction, migration, API/error, Jinja2/Bootstrap/modular JavaScript, testing and documentation patterns/templates. Updated `SKILL.md`, `README.md`, `engineering-playbook.md`, `decision-baseline.md` and `validation-checklist.md` to align.
+- Fetched all six package documents back from GitHub. Checks passed for the 29 unique decision IDs, D4 MySQL DBMS, D26 Option 3, 14 historically recovered plus 15 newly formulated clarifications, required references, and D26 pattern guidance/checklist integration.
+- This verifies repository source consistency only. The skill has not yet been executed against a representative module, and installation/reload in OpenCode, Qoder and Hermes remains unverified.
+- A distributable ZIP was **not** generated or verified in this task; it remains an explicit backlog item.
+- Focused status record: [FULLSTACK_SKILL_PACKAGE_STATUS.md](./FULLSTACK_SKILL_PACKAGE_STATUS.md).
+- The canonical memory update is committed on `main`; skill source remains on `feature/itoms-foundation`. No branch merge, cherry-pick, deployment or production-readiness approval was performed.
