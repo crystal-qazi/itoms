@@ -265,7 +265,7 @@ The later phase review is recorded in `feature/itoms-foundation:docs/engineering
 ## Follow-up verification — 2026-11-28
 
 ### Current branch separation
-- Latest comparison: `feature/itoms-foundation` is 648 commits ahead of `main`; `main` is 108 commits ahead. The main-only delta from the merge base consists of the six canonical `docs/project-memory/` files. The `development` branch does not exist.
+- Latest comparison on 2026-11-28: `feature/itoms-foundation` is 654 commits ahead of `main`; `main` is 112 commits ahead. Counts are volatile as both histories receive documentation commits. The main-only delta from the merge base consists of the six canonical `docs/project-memory/` files. The `development` branch does not exist.
 - Keep project memory on `main` and the application/Blueprint/specialist skills/tests on `feature/itoms-foundation`. No merge/cherry-pick is required or recommended; do not create a substitute integration branch or force-update either branch without an explicit reconciliation plan.
 
 ### Decision traceability
