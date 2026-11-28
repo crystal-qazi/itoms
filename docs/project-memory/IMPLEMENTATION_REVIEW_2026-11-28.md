@@ -284,3 +284,13 @@ The later phase review is recorded in `feature/itoms-foundation:docs/engineering
 - Production MySQL credentials, internal HTTPS/reverse proxy, document storage outside web root, reachable Trend Micro ICAP, least-privilege accounts, encrypted backups, restore drill, deployment rehearsal and smoke tests.
 - Document retention/automatic archival, inline preview, historical version downloads, shared folders and approval-request UI integration remain follow-up scope.
 - No production readiness, deployment or compliance certification is claimed.
+
+
+## Document Management follow-up — 2026-11-28
+
+- PR [#20](https://github.com/crystal-qazi/itoms/pull/20): bounded PENDING_DELETE retry worker with row locking, system audit and MySQL regression; merged `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`; CI `46168493208` passed.
+- PR [#21](https://github.com/crystal-qazi/itoms/pull/21): secure historical version downloads with parent/version scoping, CLEAN/ACTIVE checks, permission/share authorization and integrity verification; merged `fbef1305648915ec3a69d5b9c45444e43fb6aab6`; CI `46169185019` passed.
+- PR [#22](https://github.com/crystal-qazi/itoms/pull/22): restore CLEAN historical versions as new versions with Trend Micro rescanning, CSRF-protected UI and transactional audit; merged `e6a0a8500d566903f763d05f77b053f5d755613c`; CI `46169672350` passed.
+- Post-merge CI run `46169789488` passed both Python quality/security and MySQL 8.4 migration/integration jobs. All 44 migrations remained unchanged and idempotent.
+- Document Management is not yet complete against Blueprint Section 8: folders/ACLs, categories, advanced search, preview, comments/replies/@mentions, automated retention/Recycle Bin and approval-request UI remain open.
+- Production worker scheduling, Trend Micro/SMTP configuration, deployment rehearsal and backup/restore are still external operational gates. No production deployment or data access was performed.
