@@ -91,3 +91,9 @@ Verify configuration, migrations, dependencies, security settings, logging, oper
 
 ## 13. Completion report
 Report: summary; files/modules changed; migration/API/UI impact; tests/checks actually run and results; risks/limitations; docs updated; and next actions.
+
+
+## 14. Reusable engineering patterns
+Use `references/reusable-patterns.md` as the practical pattern catalogue for recurring Flask, service, repository, MySQL, API, frontend, testing and documentation work. Prefer the documented template/reference implementation where it fits; adapt only where module requirements justify it. Keep shared utilities cohesive and avoid duplicating common behavior.
+
+D26 selects documented templates, shared utilities, coding conventions, reference implementations and consistency checks. It does not require a centrally governed pattern library, automated architectural enforcement or a mandatory compliance gate.
