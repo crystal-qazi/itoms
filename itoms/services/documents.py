@@ -356,6 +356,20 @@ def list_documents(*, employee_id: int) -> list[dict]:
     return visible
 
 
+def _read_verified_document(storage_key: str, checksum: str) -> bytes:
+    """Read an opaque stored file and verify its size and SHA-256 integrity."""
+    path = _safe_storage_path(storage_key)
+    try:
+        content = path.read_bytes()
+    except OSError:
+        raise DocumentError("Document content is unavailable.") from None
+    if len(content) > MAX_FILE_BYTES:
+        raise DocumentError("Stored document exceeds the permitted size.")
+    if hashlib.sha256(content).hexdigest() != checksum:
+        raise DocumentError("Stored document integrity check failed.")
+    return content
+
+
 def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, str]:
     conn = get_connection()
     cur = conn.cursor(dictionary=True)
@@ -384,15 +398,47 @@ def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, st
         raise DocumentError("Document was not found.")
     if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document is unavailable until a clean scan and active lifecycle are confirmed.")
-    path = _safe_storage_path(row["storage_key"])
+    content = _read_verified_document(row["storage_key"], row["sha256_checksum"])
+    return content, row["original_filename"], row["detected_mime_type"]
+
+
+
+
+
+def download_document_version(
+    *, employee_id: int, file_id: int, version_id: int,
+) -> tuple[bytes, str, str]:
+    """Download one clean historical version while enforcing the parent document's access."""
+    conn = get_connection()
+    cur = conn.cursor(dictionary=True)
     try:
-        content = path.read_bytes()
-    except OSError:
-        raise DocumentError("Document content is unavailable.") from None
-    if len(content) > MAX_FILE_BYTES:
-        raise DocumentError("Stored document exceeds the permitted size.")
-    if hashlib.sha256(content).hexdigest() != row["sha256_checksum"]:
-        raise DocumentError("Stored document integrity check failed.")
+        cur.execute(
+            """SELECT f.original_filename,f.lifecycle_status,f.uploaded_by,
+                      v.storage_key,v.sha256_checksum,v.detected_mime_type,v.scan_status,
+                      EXISTS(SELECT 1 FROM managed_file_shares s
+                             WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
+                               AND s.permission='DOWNLOAD' AND s.revoked_at IS NULL
+                               AND s.expires_at>UTC_TIMESTAMP()) AS shared_download
+               FROM managed_files f
+               JOIN managed_file_versions v ON v.file_id=f.file_id
+               WHERE f.file_id=%s AND v.file_version_id=%s""",
+            (employee_id, file_id, version_id),
+        )
+        row = cur.fetchone()
+    finally:
+        cur.close()
+        conn.close()
+    if not row:
+        raise DocumentError("Document version was not found.")
+    context = ResourceContext(
+        owner_employee_id=row["uploaded_by"], resource_type="document",
+        resource_id=str(file_id),
+    )
+    if not row["shared_download"] and not has_permission(employee_id, "document.download", context):
+        raise DocumentError("Document version was not found.")
+    if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
+        raise DocumentError("Document version is unavailable until a clean scan and active lifecycle are confirmed.")
+    content = _read_verified_document(row["storage_key"], row["sha256_checksum"])
     return content, row["original_filename"], row["detected_mime_type"]
 
 
@@ -737,8 +783,13 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
     cur = conn.cursor(dictionary=True)
     try:
         cur.execute(
-            "SELECT uploaded_by FROM managed_files WHERE file_id=%s",
-            (file_id,),
+            """SELECT f.uploaded_by,f.lifecycle_status,
+                      EXISTS(SELECT 1 FROM managed_file_shares s
+                             WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
+                               AND s.permission='DOWNLOAD' AND s.revoked_at IS NULL
+                               AND s.expires_at>UTC_TIMESTAMP()) AS shared_download
+               FROM managed_files f WHERE f.file_id=%s""",
+            (employee_id, file_id),
         )
         owner = cur.fetchone()
         if not owner:
@@ -747,8 +798,13 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
             owner_employee_id=owner["uploaded_by"], resource_type="document",
             resource_id=str(file_id),
         )
-        if not has_permission(employee_id, "document.read", context):
+        shared_download = bool(owner["shared_download"])
+        if not shared_download and not has_permission(employee_id, "document.read", context):
             raise DocumentError("Document was not found.")
+        can_download = (
+            owner["lifecycle_status"] == "ACTIVE"
+            and (shared_download or has_permission(employee_id, "document.download", context))
+        )
         cur.execute(
             """SELECT file_version_id,version_number,file_size_bytes,
                       detected_mime_type,scan_status,created_at
@@ -756,7 +812,10 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
                ORDER BY version_number DESC""",
             (file_id,),
         )
-        return cur.fetchall()
+        versions = cur.fetchall()
+        for version in versions:
+            version["can_download"] = can_download and version["scan_status"] == "CLEAN"
+        return versions
     finally:
         cur.close()
         conn.close()
