@@ -11,12 +11,12 @@ The actual ITOMS implementation branch was inspected after correcting an earlier
 
 | Phase | Result | What is genuinely complete | Remaining limitation |
 |---|---|---|---|
-| A — Decision traceability | Partially complete | A traceability register was committed to canonical memory; 13 decisions have recovered selections and meanings. | Exact selected options for 4, 5–14, 17–20 and 26 are not recoverable from current sources. No reconstruction is permitted. |
+| A — Decision traceability | Complete (29/29 traceable) | All 29 selected options and meanings are recorded in the canonical traceability register. | 14 selections are historically recovered; 15 (D5–D14, D17–D20 and D26) are newly formulated user clarifications and are not represented as recovery of original question wording. |
 | B — Specialist skills | Complete at repository-package level | UI/UX v1.0.0, Full-Stack v1.0.0 and Security v1.0.0 packages and their references/templates are present on the implementation branch; 21 files verified. | Local installation in OpenCode/Qoder/Hermes is not verified. |
 | C — Service Request design | Complete for the implemented Section 7.4 slice | Scope, architecture, workflow, permission keys/scoping, database migrations, UI and test coverage are documented in architecture and validation docs and reflected in implementation. | Dedicated aggregate dashboards/analytics and broader reporting remain follow-up enhancements, not blockers to the basic Section 7.4 slice. |
-| D — Implementation and automated validation | Core slice implemented; CI verified | Flask routes, service layer, Jinja/Bootstrap UI, migrations 027/042/043, unit/API/MySQL tests, audit and transactional notification enqueueing are present. Latest relevant CI run 46126319001 completed successfully. | Manual WCAG/accessibility, browser QA, broad load/deadlock testing, worker operations, backup/restore and deployment gates remain open. No production-readiness claim. |
+| D — Implementation and automated validation | Core modules and representative slices implemented; CI verified | Flask routes, services, Jinja/Bootstrap UI, 44 SQL migrations, unit/API/MySQL tests, audit and transactional notifications are present. The document PENDING_DELETE retry worker was added and merged through PR #20; CI run 46168493208 passed. | Manual WCAG/accessibility, browser QA, broad load/deadlock testing, worker supervision/alerting, backup/restore and deployment gates remain open. No production-readiness claim. |
 
-## Phase A — recovered decision baseline
+## Phase A — decision traceability baseline
 
 Canonical record: `docs/project-memory/FULLSTACK_DECISION_TRACEABILITY.md` on `main`.
 
@@ -24,6 +24,7 @@ Recovered user selections:
 - D1 Option 3 — Principal Full-Stack Engineer.
 - D2 Option 3 — independent architecture authority within approved requirements, stack and security policies.
 - D3 Option 3 — Modular Monolith + Layered Architecture.
+- D4 Option 1 — MySQL as the database management system (DBMS).
 - D15 Option 1 — developer may test and accept own code; no mandatory independent review gate.
 - D16 Option 3 — comprehensive synchronized engineering documentation.
 - D21 Option 3 — Scalability-by-Design.
@@ -35,7 +36,7 @@ Recovered user selections:
 - D28 Option 2 — Controlled Working Autonomy.
 - D29 Option 3 — Comprehensive Skill Validation.
 
-Unverified: D4, D5–14, D17–20 and D26. D4's Option 3 was a recommendation, not a recovered selection, and proposes SQLAlchemy ORM; the approved stack and actual application explicitly use native MySQL without ORM. Preserve the no-ORM constraint and do not attribute the recommendation to the user. D26 Option 2 was recommended but not confirmed.
+All 29 decisions have a selected option and meaning in `docs/project-memory/FULLSTACK_DECISION_TRACEABILITY.md` on `main`. D4 is Option 1 — MySQL as the DBMS (not a SQL access-pattern decision). D5–D14, D17–D20 and D26 were confirmed through newly formulated clarification questions because the original historical question wording/options were unavailable; do not describe those as historical recovery. The approved stack and actual application use native MySQL without SQLAlchemy ORM.
 
 ## Phase B — specialist packages verified
 
@@ -96,7 +97,7 @@ Source files:
 Verified automated evidence:
 - CI run [46119899408](https://github.com/crystal-qazi/itoms/actions/runs/46119899408) passed `python-quality` and `mysql-migrations`; the validation record reports 182 Python tests passed, 56 skipped, 56 Service Request MySQL integration tests passed, and migrations applied twice idempotently at that earlier baseline.
 - Follow-up regression CI runs recorded in `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md` cover cross-scope read/mutation denial, missing CSRF, audit rollback for create/comment/assignment/status, notification outbox rollback, concurrent stale status transitions and notification outbox contention/recovery.
-- Latest relevant code-test run [46126319001](https://github.com/crystal-qazi/itoms/actions/runs/46126319001) completed successfully. Both `python-quality` and `mysql-migrations` jobs passed. Python quality includes source compilation, full test suite, dependency audit and Bandit high-severity/high-confidence checks. MySQL job applies all migrations twice on MySQL 8.4 and runs the integration suite.
+- Earlier relevant code-test run [46126319001](https://github.com/crystal-qazi/itoms/actions/runs/46126319001) completed successfully. Subsequent document-retry validation is recorded below.
 - The feature branch head `ca1216b61081877321fb925a5fb60b427ef3ce7a` is a documentation merge after the tested code commit; no new application code was added after the latest relevant code-test run.
 
 These are GitHub CI records inspected during this review, not tests rerun in a local runtime during this task.
@@ -135,6 +136,14 @@ No new application code or database migration was added in this review because t
 - Rechecked against current GitHub state. Application-code commit `993831316e44aaa3aeeacaec8c05959c443dd465` was the code head tested by GitHub Actions; two subsequent commits on `feature/itoms-foundation` (`cf30a232829dc77afd79bf5401153d1778a9ed84` and `4c291b0d7bf82737a74a40adb14b9c8060e65044`) update documentation only.
 - GitHub Actions run [46150224980](https://github.com/crystal-qazi/itoms/actions/runs/46150224980) tested the exact application-code commit `993831316e44aaa3aeeacaec8c05959c443dd465` and completed successfully. Both required jobs passed: `python-quality` and `mysql-migrations`.
 - Job-step evidence confirms Python source compilation, the full automated test suite, dependency audit and Bandit high-severity/high-confidence checks passed. The MySQL 8.4 job applied all migrations twice and ran the approval-service integration tests successfully.
-- This is the newest verified CI run, superseding earlier references to run `46126319001` as the latest run. No claim is made that browser-based accessibility QA, manual security review, sustained cross-service load/deadlock testing, worker supervision/alerting, production configuration, deployment rehearsal or backup/restore validation have been completed.
-- Current phase disposition remains: Phase A has 13/29 Full-Stack decisions traceable, with 16 exact historical selections still unverified; Phase B repository skill packages are complete (21 files); Phase C Service Request Blueprint Section 7.4 design is complete; Phase D core implementation and automated CI are complete, while manual and operational release gates remain open.
+- GitHub Actions run [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208) passed both `python-quality` and `mysql-migrations` on the document-retry PR head. Python quality compiled sources, ran the full pytest suite, dependency audit and Bandit high-severity/high-confidence gate. MySQL 8.4 applied all 44 migrations twice and ran the integration suite. PR [#20](https://github.com/crystal-qazi/itoms/pull/20) was squash-merged into `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`. Post-merge run `46168640157` is being checked. No claim is made that browser-based accessibility QA, manual security review, sustained cross-service load/deadlock testing, worker supervision/alerting, production configuration, deployment rehearsal or backup/restore validation have been completed.
+- Current phase disposition: Phase A has 29/29 selected options and meanings traceable (14 historically recovered, 15 newly formulated clarifications); Phase B specialist repository packages are complete (21 files); Phase C Service Request Blueprint Section 7.4 design is complete; Phase D core implementation and automated CI are verified, with manual and operational release gates still open.
 - No application code, database migration, branch merge, force-push or production deployment was performed in this documentation refresh.
+
+
+## Branch separation verification — 2026-11-28
+
+- Latest GitHub comparison: `feature/itoms-foundation` is 648 commits ahead of `main`; `main` is 108 commits ahead of the feature branch.
+- The main-only delta from the merge base is confined to the six canonical `docs/project-memory/` files. The feature branch contains the application, Blueprint, specialist skills, tests and implementation documentation.
+- The `development` branch does not exist. Do not create a replacement integration branch or merge/cherry-pick either history without an explicit reconciliation plan. Keep canonical project memory on `main` and implementation on `feature/itoms-foundation`.
+- The document retry worker is merged into the implementation branch; `main` remains unchanged by application code.
