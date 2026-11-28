@@ -15,7 +15,7 @@
 
 ## Versions and sharing
 
-- Each upload creates a version record; a new version is scanned before it becomes the current file version.
+- Each upload creates a version record; a new version is scanned before it becomes the current file version. Authorized version managers can restore a CLEAN historical version; restoration creates a new version and re-runs Trend Micro scanning rather than rewriting history. The restore action is audited in the same database transaction as the new version.
 - Version history is visible to authorized readers. A historical version can be downloaded only when that exact version has a CLEAN scan, the parent document is ACTIVE, and the caller has document.download permission or an active parent-level DOWNLOAD share. Version IDs are always scoped to the requested parent file.
 - Download shares are recipient-specific, expire within a maximum 365-day window and can be revoked by the document owner.
 - RESTRICTED and CONFIDENTIAL documents require an APPROVED `DOCUMENT_SHARE` request that references the exact file and requester.
@@ -30,4 +30,4 @@
 
 ## Remaining document work
 
-Automated retention policies and scheduled archival, inline preview, shared folders and approval-request UI integration remain future work. Retention is manual and there is no inline preview. Run `flask --app itoms documents-retry-pending-deletions --batch-size 25` under the dedicated service identity to retry blocked PENDING_DELETE cleanup; supervise the command and alert on repeated failures.
+Automated retention policies and scheduled archival, inline preview, folder/subfolder management, shared folders, advanced search, comments/replies/@mentions, and approval-request UI integration remain future work. Retention is manual and there is no inline preview. Run `flask --app itoms documents-retry-pending-deletions --batch-size 25` under the dedicated service identity to retry blocked PENDING_DELETE cleanup; supervise the command and alert on repeated failures.
