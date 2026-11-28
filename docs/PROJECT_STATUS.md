@@ -2,7 +2,7 @@
 
 Repository: `crystal-qazi/itoms`
 Active implementation branch: `feature/itoms-foundation`
-Integration target: `development` (not merged)
+Integration target: no `development` branch exists (checked 2026-11-28); no new integration target or merge to `main` is approved
 Production branch: `main` (not modified)
 
 ## Implemented foundations and modules
@@ -57,12 +57,12 @@ Production branch: `main` (not modified)
 
 ## Release status
 
-The feature branch has automated Python, MySQL 8.4 and security-scan CI. Latest relevant code-test run: [46126319001](https://github.com/crystal-qazi/itoms/actions/runs/46126319001), commit `92324cc75e6c0b25eb1eaf76cdf8688fc11a0a8e`: Python quality job passed (185 tests passed, 57 skipped); MySQL 8.4 integration job passed (57 tests passed); all 43 migrations applied with an idempotent second run; `pip-audit` reported no known vulnerabilities; and the Bandit high-severity/high-confidence gate passed. The suite includes deterministic membership, manager-mapping, employee-deactivation and role-permission revocation races, MANAGED_TEAMS scope cases, MySQL REPEATABLE-READ/index-plan assertions, configurable-priority lifecycle, advanced Service Request search, scope-aware pagination, all-mutation-route CSRF checks, personal dashboard aggregation and basic accessibility semantics. This is not a production-readiness certification: broader cross-service deadlock/load evidence, manual security/accessibility review, required external configuration and deployment verification must be completed before production use.
+The feature branch has automated Python, MySQL 8.4 and security-scan CI. The latest completed code-validation run for the document-retry change is [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208), head `11d756ba35179f85c46b004f753fe9253d208aff`: Python compilation, the full pytest suite, dependency audit and Bandit high-severity/high-confidence gate passed; all 44 SQL migrations applied twice idempotently on MySQL 8.4; and the MySQL integration suite passed. The same change was squash-merged into `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5` through PR [#20](https://github.com/crystal-qazi/itoms/pull/20). A post-merge CI run is being checked separately. This is not a production-readiness certification: broader cross-service deadlock/load evidence, manual security/accessibility review, required external configuration and deployment verification must be completed before production use.
 
 
 ## Engineering phase review — 2026-11-28
 
-See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the consolidated A–D status. Core Service Request functionality is implemented and automated CI-verified. Manual accessibility/browser QA, broader load/deadlock evidence, worker operations and production deployment/restore gates remain open. Exact Full-Stack decisions 4, 5–14, 17–20 and 26 remain unverified; no missing selections were reconstructed.
+See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the consolidated A–D status. Core Service Request functionality is implemented and automated CI-verified. Manual accessibility/browser QA, broader load/deadlock evidence, worker operations and production deployment/restore gates remain open. All 29 Full-Stack decisions now have selected options and meanings recorded. D5–D14, D17–D20 and D26 are newly formulated user clarifications, not claimed as recovery of the original historical question wording.
 
 
 ## Verification refresh — 2026-11-28
@@ -71,7 +71,7 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - GitHub Actions run [46150224980](https://github.com/crystal-qazi/itoms/actions/runs/46150224980) tested the exact application-code commit `993831316e44aaa3aeeacaec8c05959c443dd465` and completed successfully. Both required jobs passed: `python-quality` and `mysql-migrations`.
 - Job-step evidence confirms Python source compilation, the full automated test suite, dependency audit and Bandit high-severity/high-confidence checks passed. The MySQL 8.4 job applied all migrations twice and ran the approval-service integration tests successfully.
 - This is the newest verified CI run, superseding earlier references to run `46126319001` as the latest run. No claim is made that browser-based accessibility QA, manual security review, sustained cross-service load/deadlock testing, worker supervision/alerting, production configuration, deployment rehearsal or backup/restore validation have been completed.
-- Current phase disposition remains: Phase A has 13/29 Full-Stack decisions traceable, with 16 exact historical selections still unverified; Phase B repository skill packages are complete (21 files); Phase C Service Request Blueprint Section 7.4 design is complete; Phase D core implementation and automated CI are complete, while manual and operational release gates remain open.
+- Current phase disposition: Phase A has 29/29 selected options and meanings traceable (14 historically recovered, 15 newly formulated clarifications); Phase B specialist repository packages are complete (21 files); Phase C Service Request Blueprint Section 7.4 design is complete; Phase D core implementation and automated CI are verified, with manual and operational release gates still open.
 - No application code, database migration, branch merge, force-push or production deployment was performed in this documentation refresh.
 
 
@@ -80,4 +80,12 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Added a bounded `documents-retry-pending-deletions` CLI worker for approved documents left in `PENDING_DELETE` after filesystem cleanup errors.
 - The worker locks each document row in MySQL while removing the current and historical version files, then deletes related metadata and writes a system-attributed audit event. It preserves the blocked state and records a failure audit event when cleanup remains unavailable; it never restores access or bypasses the original approval.
 - Added unit validation for batch bounds and a MySQL integration regression that forces the initial unlink to fail, then verifies the worker removes all versions and metadata on retry.
-- Verification is pending GitHub Actions for the feature branch; no local execution or production scheduling is claimed.
+- GitHub Actions run [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208) passed both required jobs on the PR head; the same change was merged into `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`. Post-merge CI run `46168640157` is being checked. No local execution or production scheduling is claimed.
+
+
+## Branch separation verification — 2026-11-28
+
+- Latest GitHub comparison: `feature/itoms-foundation` is 648 commits ahead of `main`; `main` is 108 commits ahead of the feature branch.
+- The main-only delta from the merge base is confined to the six canonical `docs/project-memory/` files. The feature branch contains the application, Blueprint, specialist skills, tests and implementation documentation.
+- The `development` branch does not exist. Do not create a replacement integration branch or merge/cherry-pick either history without an explicit reconciliation plan. Keep canonical project memory on `main` and implementation on `feature/itoms-foundation`.
+- The document retry worker is merged into the implementation branch; `main` remains unchanged by application code.
