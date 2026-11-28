@@ -124,7 +124,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - [ ] Backfill exact Q1–Q275 questionnaire decisions from original source records; do not reconstruct missing option selections or rationales from the Blueprint alone.
 - [x] Add `FULLSTACK_DECISION_TRACEABILITY.md`; all 29 decisions now have selected options and meanings recorded (14 historically recovered, 15 newly formulated clarifications: D5–D14, D17–D20 and D26). These clarifications are not claimed as recovery of the original historical question wording.
 - [ ] Record the eight teams by their approved names and responsibilities from the full blueprint.
-- [x] Verify branch separation: latest comparison shows `feature/itoms-foundation` 648 commits ahead and `main` 108 commits ahead; the main-only delta is confined to the six canonical `docs/project-memory/` files. Keep memory on `main` and implementation on `feature/itoms-foundation`.
+- [x] Verify branch separation: latest comparison on 2026-11-28 shows `feature/itoms-foundation` 654 commits ahead and `main` 112 commits ahead; the main-only delta is confined to the six canonical `docs/project-memory/` files. Keep memory on `main` and implementation on `feature/itoms-foundation`.
 - [ ] Record the implementation roadmap and milestone status from the approved blueprint.
 - [x] Review the branch-reconciliation question: no merge/cherry-pick is required or recommended. The `development` branch does not exist; do not create an integration branch or collapse the histories without an explicit reconciliation plan.
 - [x] Resolve the README migration-count discrepancy: 44 SQL migrations exist, numbered `001`–`044`; README corrected and merged.
