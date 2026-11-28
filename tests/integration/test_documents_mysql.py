@@ -290,7 +290,7 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
     shared_content, _, _ = documents.download_document(
         employee_id=recipient_id, file_id=result["file_id"]
     )
-    assert shared_content == b"%PDF-1.7 second version"
+    assert shared_content == b"%PDF-1.7 safe integration fixture"
     with pytest.raises(documents.DocumentError, match="not found"):
         documents.restore_document_version(
             actor_employee_id=recipient_id, file_id=result["file_id"],
