@@ -11,7 +11,8 @@ from itoms.services.documents import (
     DocumentError, list_allowed_file_types, list_documents, list_document_shares,
     set_file_type_allowlist, upload_document, upload_document_version,
     create_document_share, revoke_document_share, download_document,
-    list_document_versions, download_document_version, archive_document, permanently_delete_document,
+    list_document_versions, download_document_version, restore_document_version,
+    archive_document, permanently_delete_document,
 )
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/documents")
@@ -172,6 +173,25 @@ def permanent_delete(file_id: int):
         flash(str(exc) or "Invalid deletion approval.", "danger")
     return redirect(url_for("documents.index"))
 
+
+
+
+@documents_bp.post("/<int:file_id>/versions/<int:version_id>/restore")
+@login_required
+def version_restore(file_id: int, version_id: int):
+    if not _valid_csrf():
+        return "Invalid request token", 400
+    try:
+        result = restore_document_version(
+            actor_employee_id=g.employee_id, file_id=file_id, version_id=version_id,
+        )
+        if result["scan_status"] == "CLEAN":
+            flash(f"Version {result['version_number']} restored as a new current version.", "success")
+        else:
+            flash("Restored version is quarantined until a clean antivirus scan is confirmed.", "warning")
+    except DocumentError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("documents.index"))
 
 
 @documents_bp.get("/<int:file_id>/versions/<int:version_id>/download")
