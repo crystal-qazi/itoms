@@ -471,7 +471,7 @@ def _validate_document_payload(filename: str, content: bytes) -> tuple[str, str,
 
 def _store_scanned_version(
     *, actor_employee_id: int, file_id: int, filename: str, content: bytes,
-    classification: str,
+    classification: str, restored_from_version_id: int | None = None,
 ) -> dict:
     raw_name, _extension, mime_type = _validate_document_payload(filename, content)
     scan = scan_with_trend_micro(content)
@@ -553,13 +553,24 @@ def _store_scanned_version(
             (file_id, version_id, scan.get("engine_version"), scan_status,
              (scan.get("details") or "No scanner details.")[:500]),
         )
-        cur.execute(
-            """INSERT INTO audit_events
-               (actor_employee_id,event_key,target_type,target_id,outcome,details)
-               VALUES (%s,'DOCUMENT_VERSION_UPLOADED','managed_file',%s,'SUCCESS',
-                       JSON_OBJECT('version_number',%s,'scan_status',%s))""",
-            (actor_employee_id, str(file_id), version_number, scan_status),
-        )
+        if restored_from_version_id is None:
+            cur.execute(
+                """INSERT INTO audit_events
+                   (actor_employee_id,event_key,target_type,target_id,outcome,details)
+                   VALUES (%s,'DOCUMENT_VERSION_UPLOADED','managed_file',%s,'SUCCESS',
+                           JSON_OBJECT('version_number',%s,'scan_status',%s))""",
+                (actor_employee_id, str(file_id), version_number, scan_status),
+            )
+        else:
+            cur.execute(
+                """INSERT INTO audit_events
+                   (actor_employee_id,event_key,target_type,target_id,outcome,details)
+                   VALUES (%s,'DOCUMENT_VERSION_RESTORED','managed_file',%s,'SUCCESS',
+                           JSON_OBJECT('version_number',%s,'scan_status',%s,
+                                       'restored_from_version_id',%s))""",
+                (actor_employee_id, str(file_id), version_number, scan_status,
+                 restored_from_version_id),
+            )
         conn.commit()
         return {"file_id": file_id, "version_number": version_number,
                 "scan_status": scan_status, "lifecycle_status": lifecycle}
@@ -603,6 +614,62 @@ def upload_document_version(
     return _store_scanned_version(
         actor_employee_id=actor_employee_id, file_id=file_id,
         filename=filename, content=content, classification=row["classification"],
+    )
+
+
+
+
+
+def restore_document_version(
+    *, actor_employee_id: int, file_id: int, version_id: int,
+) -> dict:
+    """Restore a clean historical version as a new, re-scanned current version."""
+    if type(version_id) is not int or version_id <= 0:
+        raise DocumentError("Document version was not found.")
+
+    conn = get_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute(
+            """SELECT f.original_filename,f.classification,f.lifecycle_status,f.uploaded_by,
+                      v.storage_key,v.sha256_checksum,v.detected_mime_type,
+                      v.scan_status,v.version_number
+               FROM managed_files f
+               JOIN managed_file_versions v ON v.file_id=f.file_id
+               WHERE f.file_id=%s AND v.file_version_id=%s""",
+            (file_id, version_id),
+        )
+        row = cur.fetchone()
+        if not row:
+            raise DocumentError("Document version was not found.")
+        context = ResourceContext(
+            owner_employee_id=row["uploaded_by"], resource_type="document",
+            resource_id=str(file_id),
+        )
+        if not has_permission(actor_employee_id, "document.version.manage", context):
+            raise DocumentError("Document version was not found.")
+        if row["lifecycle_status"] != "ACTIVE" or row["scan_status"] != "CLEAN":
+            raise DocumentError("Only clean versions of active documents can be restored.")
+        cur.execute(
+            """SELECT extension FROM document_file_type_allowlist
+               WHERE mime_type=%s AND is_active=TRUE ORDER BY extension LIMIT 1""",
+            (row["detected_mime_type"],),
+        )
+        extension_row = cur.fetchone()
+        if not extension_row:
+            raise DocumentError("No active file type is available for this version.")
+        extension = extension_row["extension"]
+    finally:
+        cur.close()
+        conn.close()
+
+    content = _read_verified_document(row["storage_key"], row["sha256_checksum"])
+    stem = Path(row["original_filename"]).stem[:180] or "document"
+    restored_filename = f"{stem}-restored-v{row['version_number']}.{extension}"
+    return _store_scanned_version(
+        actor_employee_id=actor_employee_id, file_id=file_id,
+        filename=restored_filename, content=content,
+        classification=row["classification"], restored_from_version_id=version_id,
     )
 
 
@@ -805,6 +872,10 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
             owner["lifecycle_status"] == "ACTIVE"
             and (shared_download or has_permission(employee_id, "document.download", context))
         )
+        can_restore = (
+            owner["lifecycle_status"] == "ACTIVE"
+            and has_permission(employee_id, "document.version.manage", context)
+        )
         cur.execute(
             """SELECT file_version_id,version_number,file_size_bytes,
                       detected_mime_type,scan_status,created_at
@@ -815,6 +886,7 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
         versions = cur.fetchall()
         for version in versions:
             version["can_download"] = can_download and version["scan_status"] == "CLEAN"
+            version["can_restore"] = can_restore and version["scan_status"] == "CLEAN"
         return versions
     finally:
         cur.close()
