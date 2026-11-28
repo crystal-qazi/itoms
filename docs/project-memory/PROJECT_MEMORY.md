@@ -1,7 +1,7 @@
 # ITOMS — Master Project Memory
 
 **Last synchronized:** 2026-11-28  
-**Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (recorded code head `993831316e44aaa3aeeacaec8c05959c443dd465` passed CI run `46150224980`).  
+**Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (code head `993831316e44aaa3aeeacaec8c05959c443dd465`, CI run `46150224980`). The approved-document PENDING_DELETE retry worker was added and squash-merged through PR #20 as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`; its PR-head CI run `46168493208` passed both required jobs. Post-merge and subsequent documentation CI checks are being refreshed.  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
 > This is the living project memory summary. Read [MEMORY_POLICY.md](./MEMORY_POLICY.md) before every ITOMS task. This file is updated after each task.
@@ -122,11 +122,11 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 ## 9. Memory and project backlog
 
 - [ ] Backfill exact Q1–Q275 questionnaire decisions from original source records; do not reconstruct missing option selections or rationales from the Blueprint alone.
-- [x] Add `FULLSTACK_DECISION_TRACEABILITY.md` with confirmed selections, provenance limits and explicit unknowns; historical source recovery for Decisions 6–14, 17–20 and 26 remains open; D5 was separately confirmed through a newly formulated clarification.
+- [x] Add `FULLSTACK_DECISION_TRACEABILITY.md`; all 29 decisions now have selected options and meanings recorded (14 historically recovered, 15 newly formulated clarifications: D5–D14, D17–D20 and D26). These clarifications are not claimed as recovery of the original historical question wording.
 - [ ] Record the eight teams by their approved names and responsibilities from the full blueprint.
-- [x] Verify branch divergence is intentional: the 54 commits on `main` since merge base add only the four canonical `docs/project-memory/` files; keep these on `main` and do not merge them into the implementation branch.
+- [x] Verify branch separation: latest comparison shows `feature/itoms-foundation` 648 commits ahead and `main` 108 commits ahead; the main-only delta is confined to the six canonical `docs/project-memory/` files. Keep memory on `main` and implementation on `feature/itoms-foundation`.
 - [ ] Record the implementation roadmap and milestone status from the approved blueprint.
-- [ ] Decide and execute a safe reconciliation of the 613-ahead/3-behind `feature/itoms-foundation` branch with the memory-bearing `main`; preserve all work and do not force-push.
+- [x] Review the branch-reconciliation question: no merge/cherry-pick is required or recommended. The `development` branch does not exist; do not create an integration branch or collapse the histories without an explicit reconciliation plan.
 - [x] Resolve the README migration-count discrepancy: 44 SQL migrations exist, numbered `001`–`044`; README corrected and merged.
 - [ ] Complete the remaining Service Request manual accessibility/browser QA, broad load/deadlock, worker operations, production configuration, deployment and backup/restore gates in `IMPLEMENTATION_REVIEW_2026-11-28.md`.
 - [ ] Verify local agent skill installation/configuration for OpenCode, Qoder and Hermes.
@@ -299,7 +299,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 ### 2026-11-28 — Latest A–D verification refresh
 - Re-read `MEMORY_POLICY.md` and this canonical project-memory file before continuing the ITOMS task.
 - Rechecked repository branches and confirmed `main` remains the canonical memory branch while `feature/itoms-foundation` remains the application branch. No merge, cherry-pick, force-push, or production deployment was performed.
-- Latest implementation branch head inspected: `993831316e44aaa3aeeacaec8c05959c443dd465` (`feature/itoms-foundation`). GitHub Actions run [46150224980](https://github.com/crystal-qazi/itoms/actions/runs/46150224980) for this exact head completed successfully. Both `python-quality` and `mysql-migrations` jobs passed; steps confirm Python compilation, full test suite, dependency/security audit, MySQL 8.4 migration application twice, and approval-service MySQL integration tests all passed.
+- Latest implementation change merged into `feature/itoms-foundation`: PR [#20](https://github.com/crystal-qazi/itoms/pull/20), squash commit `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`. Its PR-head CI run [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208) passed `python-quality` and `mysql-migrations`: Python compilation, full pytest suite, dependency audit, Bandit high-severity/high-confidence gate, all 44 MySQL 8.4 migrations twice, and the integration suite. Post-merge CI run `46168640157` and later documentation-triggered runs are being refreshed.
 - The newest run supersedes the prior status reference to run `46126319001` as the latest CI evidence. It does not close manual browser/accessibility QA, sustained cross-service load/deadlock, worker supervision/alerting, production configuration, deployment rehearsal, or backup/restore gates.
 - Personal-context recovery found no exact user selections for Full-Stack Decisions 4, 5–14, 17–20 or 26, nor the full Q1–Q275 questionnaire answer set. D4 Option 3 remains an assistant recommendation only and conflicts with the approved native-MySQL/no-ORM baseline. Phase A must remain evidence-limited; no decisions were guessed.
 - All 21 specialist skill source files remain verified in the implementation branch. Repository presence is confirmed; installation in OpenCode, Qoder and Hermes is not verifiable from GitHub.
@@ -316,7 +316,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - The original historical D5 wording and options were not available in retrievable planning records. To avoid inventing historical provenance, a new clarification question was presented and explicitly identified as newly formulated.
 - User selected **Option 2 — Native MySQL + Repository/Data Access Layer**: parameterized SQL belongs in dedicated data-access modules, separate from Flask route handlers and business logic.
 - This is distinct from D4, which selects MySQL as the DBMS. D5 defines the data-access organization. It aligns with the established no-ORM implementation baseline.
-- Decision traceability now records 15 of 29 confirmed selections. Remaining unverified decisions: D6–D14, D17–D20 and D26.
+- Decision traceability now records 29 of 29 selected options and meanings: 14 historically recovered and 15 newly formulated clarifications. No selections remain unverified; the original historical wording for the clarified questions is still not represented as recovered.
 
 
 ### 2026-11-28 — Full-Stack Decision 6 clarified
@@ -424,3 +424,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - A distributable ZIP was **not** generated or verified in this task; it remains an explicit backlog item.
 - Focused status record: [FULLSTACK_SKILL_PACKAGE_STATUS.md](./FULLSTACK_SKILL_PACKAGE_STATUS.md).
 - The canonical memory update is committed on `main`; skill source remains on `feature/itoms-foundation`. No branch merge, cherry-pick, deployment or production-readiness approval was performed.
+
+
+### 2026-11-28 — Document deletion retry worker implemented and merged
+- Added `retry_pending_document_deletions` and the `documents-retry-pending-deletions` CLI command on a short-lived branch.
+- The worker handles only documents already in `PENDING_DELETE` after a valid approved deletion request. It serializes per-document cleanup with a MySQL row lock, removes current and historical version files, deletes metadata only after filesystem cleanup succeeds, and writes system-attributed success/failure audit events without storing file paths or content in the audit details.
+- Added invalid-batch unit coverage and a MySQL integration regression that forces the initial filesystem unlink to fail, then verifies a retry removes all versions and metadata.
+- Updated document security and production deployment runbooks. PR [#20](https://github.com/crystal-qazi/itoms/pull/20) was squash-merged into `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`.
+- GitHub Actions PR-head run [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208) passed both `python-quality` and `mysql-migrations`, including the full pytest suite, dependency/security checks, all 44 MySQL 8.4 migrations twice, and the MySQL integration suite. Post-merge CI was still in progress at this memory update.
+- No production environment, scheduler, SMTP sender, document storage, Trend Micro ICAP service, or backup/restore target was configured. No deployment or production-data deletion was performed.
