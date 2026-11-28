@@ -54,3 +54,12 @@ Run this against a small representative module or vertical slice, with explicit 
 - [ ] Blocked — unavailable prerequisite
 
 A skill is not accepted merely because the sample feature works in a browser. Record evidence for each section.
+
+
+## G. Reusable patterns and consistency
+- [ ] Existing project patterns and shared utilities were inspected before creating new abstractions.
+- [ ] Relevant templates/reference implementations from `references/reusable-patterns.md` were applied or a reason for deviation is documented.
+- [ ] Common behavior is reused without creating a generic abstraction that obscures module responsibilities.
+- [ ] Naming, layering, SQL parameterization, transaction handling, API errors and test structure follow the documented conventions.
+- [ ] Any reusable utility added has a focused responsibility, clear interface, tests and usage documentation.
+- [ ] Pattern consistency was checked during normal self-review; no separate mandatory governance or automated architecture-enforcement gate is implied.
