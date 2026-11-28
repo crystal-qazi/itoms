@@ -21,6 +21,7 @@
 | 11 | Option 1 | Basic database username/password protection and restricted access. This is the selected baseline only; it does not add the least-privilege/parameterized-query bundle, encrypted connections, audit logging, encryption at rest, database activity monitoring, credential rotation, or incident-response procedures offered in the higher options. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D11 wording/options were unavailable; not represented as recovery of the original question. |
 | 12 | Option 3 | Comprehensive database monitoring and maintenance: performance metrics, slow queries, storage, connection usage, error monitoring, maintenance schedules and alerts. Does not include automated anomaly detection, capacity forecasting, automated remediation or detailed operational dashboards. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D12 wording/options were unavailable; not represented as recovery of the original question. |
 | 13 | Option 2 | Improved availability: a single primary MySQL instance with health checks, automatic service restart and documented recovery procedures. Does not add replication, multiple database nodes, automated failover or advanced disaster-recovery procedures. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D13 wording/options were unavailable; not represented as recovery of the original question. |
+| 14 | Option 3 | Comprehensive data integrity: application validation plus MySQL constraints (NOT NULL, UNIQUE, FOREIGN KEY and CHECK where appropriate), transaction-safe business rules, referential-integrity checks, consistency validation and controlled correction procedures. Does not add automated reconciliation, anomaly detection, integrity monitoring, immutable audit evidence or automated recovery workflows. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D14 wording/options were unavailable; not represented as recovery of the original question. |
 | 15 | Option 1 | Developer may test and accept their own code; no mandatory independent code-review gate. Appropriate testing and evidence remain required. | Recovered user selection |
 | 16 | Option 3 | Comprehensive synchronized engineering documentation: docstrings, type hints, API documentation, ADRs, database/module documentation and developer guides; avoid redundant/stale material. | Recovered user selection |
 | 21 | Option 3 | Scalability-by-Design: stateless services where practical, efficient MySQL, background workers, configurable limits and horizontal-scaling readiness. | Recovered user selection |
@@ -36,7 +37,7 @@
 
 | Decision(s) | Current evidence | Required action |
 |---|---|---|
-| 14 | Exact historical question, selected option and rationale not present in retrievable source context. D5–D13 have now been confirmed through newly formulated clarifications, not recovered verbatim. | Recover the remaining original question/options from planning conversation/export where possible; do not derive them from code or Blueprint. |
+| 17–20 | Exact historical questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 17–20 | Exact questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 26 | Option 2, “Standard reusable patterns,” was recommended in the planning discussion, but the user's final selection is not present in retrieved context. | Keep unconfirmed until original user selection is recovered. |
 
@@ -50,6 +51,6 @@
 
 ## Current traceability result
 
-- **23 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5–D13 are newly formulated clarifications).
-- **6 of 29** remain unverified: 14, 17–20 and 26.
+- **24 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5–D14 are newly formulated clarifications).
+- **5 of 29** remain unverified: 17–20 and 26.
 - This is a traceability status, not a proposal to reopen the finalized planning questionnaire.
