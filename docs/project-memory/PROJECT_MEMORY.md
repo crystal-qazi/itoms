@@ -80,7 +80,7 @@ The user wants three specialist skills retained as standing standards for ChatGP
 - Decisions 1–3: Option 3, Principal Full-Stack Engineer; Option 3, independent architecture authority within finalized requirements/stack/security policies; Option 3, Modular Monolith + Layered Architecture.
 - Decisions 21–25: Option 3 Scalability-by-Design; Option 3 Production-Readiness Checklist; Option 2 Standard Git Workflow; Option 3 Comprehensive Engineering Playbook; Option 1 Basic Self-Review.
 - Decisions 27–29: Option 1 Flexible Technical Debt Management; Option 2 Controlled Working Autonomy; Option 3 Comprehensive Skill Validation.
-- Decision 4 is confirmed as Option 1 — MySQL (the database management system). The earlier interpretation as “Direct SQL” was incorrect; this selection identifies the database platform, not the SQL access pattern. Decisions 5–14, 17–20 and 26 remain unverified. See [FULLSTACK_DECISION_TRACEABILITY.md](./FULLSTACK_DECISION_TRACEABILITY.md); do not infer missing selections.
+- Decision 4 is confirmed as Option 1 — MySQL (the database management system), not a SQL access-pattern decision. Decision 5 is confirmed as Option 2 — native MySQL with a Repository/Data Access Layer: parameterized SQL in dedicated data-access modules, separated from routes and business logic. D5 was a newly formulated clarification because its original historical wording/options were unavailable; it is not claimed as a verbatim historical recovery. Decisions 6–14, 17–20 and 26 remain unverified. See [FULLSTACK_DECISION_TRACEABILITY.md](./FULLSTACK_DECISION_TRACEABILITY.md).
 
 ## 6. Confirmed implementation technology and design standards currently recovered
 
@@ -105,7 +105,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 7. **Service Request representative validation:** `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md` records CI run `46119899408`: 182 Python tests passed, 56 skipped; 43 migrations applied and rerun idempotently; 56 Service Request MySQL integration tests passed. These are recorded CI results, not tests rerun during the 2026-11-28 review.
 8. **Service Request security/concurrency evidence:** CI-verified MySQL tests now cover cross-scope read denial and HTTP mutation denial (PRs #1, #2, #4); audit rollback for request creation, comments, assignment and status plus notification/outbox atomicity (PRs #1, #5, #6, #8, #9); two-connection competing status transitions with stale-transition rejection (PR #11); concurrent outbox claims using `FOR UPDATE SKIP LOCKED` with disjoint batches (PR #13); four-worker stale-claim recovery with exactly-once retry increments and audit events (PR #16); and eight-worker outbox claim contention across 80 rows with disjoint batches (PR #18). PR #16 also adds migration 044 and forces the recovery query onto its composite index. Required `python-quality` and `mysql-migrations` jobs passed for all code-test PRs. See `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md` and `docs/architecture/NOTIFICATIONS.md`. Remaining gates are broader cross-service sustained load/deadlock testing, accessibility review/scanning, operational worker/backlog alerting and supervision, production deployment/backup/restore validation, and deciding whether dedicated dashboards/aggregate analytics are needed.
 9. **Migration count:** Resolved. The complete Git tree contains exactly 44 SQL migration files under `itoms/db/migrations/versions/`, numbered consecutively `001`–`044`. README was corrected through PR [#3](https://github.com/crystal-qazi/itoms/pull/3), merged to `feature/itoms-foundation` as squash commit `cadf80cedd6b40febc7738c2d98a7de34351c1e3`. This was a documentation-only change; no CI workflow was triggered for the docs-only branch.
-10. **Full questionnaire/Full-Stack decision history:** Exact Q1–Q275 selections/rationales still require source backfill. For Full-Stack Decisions 1–29, 13 selections are now traceable; Decisions 5–14, 17–20 and 26 remain unverified. Do not reconstruct by guess.
+10. **Full questionnaire/Full-Stack decision history:** Exact Q1–Q275 selections/rationales still require source backfill. For Full-Stack Decisions 1–29, 15 selections are now traceable; Decisions 6–14, 17–20 and 26 remain unverified. Do not reconstruct by guess.
 11. **Full-stack skill package:** The v1.0.0 skill and references are present in the feature branch. A separately generated/validated ZIP package is not confirmed by this review.
 12. **Production status:** No production readiness or release approval is established. Continue module-level specialist validation and safe deployment gates.
 
@@ -122,7 +122,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 ## 9. Memory and project backlog
 
 - [ ] Backfill exact Q1–Q275 questionnaire decisions from original source records; do not reconstruct missing option selections or rationales from the Blueprint alone.
-- [x] Add `FULLSTACK_DECISION_TRACEABILITY.md` with confirmed selections, provenance limits and explicit unknowns; historical source recovery for Decisions 4, 5–14, 17–20 and 26 remains open.
+- [x] Add `FULLSTACK_DECISION_TRACEABILITY.md` with confirmed selections, provenance limits and explicit unknowns; historical source recovery for Decisions 6–14, 17–20 and 26 remains open; D5 was separately confirmed through a newly formulated clarification.
 - [ ] Record the eight teams by their approved names and responsibilities from the full blueprint.
 - [x] Verify branch divergence is intentional: the 54 commits on `main` since merge base add only the four canonical `docs/project-memory/` files; keep these on `main` and do not merge them into the implementation branch.
 - [ ] Record the implementation roadmap and milestone status from the approved blueprint.
@@ -310,3 +310,10 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - User explicitly clarified that **D4 is MySQL**, and confirmed the intended selection as **Option 1 — MySQL (DBMS)**. The earlier assistant interpretation of D4 Option 1 as “Direct SQL” was incorrect and is superseded.
 - D4 records the database management system only. It does not by itself decide the SQL access pattern, repository layer, or ORM usage. Preserve those as separate implementation constraints/decisions and do not infer them from D4.
 - Updated the decision traceability register. D4 is now confirmed; 14 of 29 decisions have recovered selections, while 15 remain unverified (D5–D14, D17–D20 and D26).
+
+
+### 2026-11-28 — Full-Stack Decision 5 clarified
+- The original historical D5 wording and options were not available in retrievable planning records. To avoid inventing historical provenance, a new clarification question was presented and explicitly identified as newly formulated.
+- User selected **Option 2 — Native MySQL + Repository/Data Access Layer**: parameterized SQL belongs in dedicated data-access modules, separate from Flask route handlers and business logic.
+- This is distinct from D4, which selects MySQL as the DBMS. D5 defines the data-access organization. It aligns with the established no-ORM implementation baseline.
+- Decision traceability now records 15 of 29 confirmed selections. Remaining unverified decisions: D6–D14, D17–D20 and D26.
