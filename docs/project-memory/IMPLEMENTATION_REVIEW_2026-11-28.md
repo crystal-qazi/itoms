@@ -260,3 +260,27 @@ The later phase review is recorded in `feature/itoms-foundation:docs/engineering
 - Phase status: A is partially complete due to missing historical selections; B is complete at repository package level; C is complete for the implemented representative slice; D core implementation and automated CI are complete.
 - Still open: manual browser and WCAG 2.2 AA review, broader cross-service load/deadlock testing, notification worker supervision/backlog alerting, production configuration, deployment rehearsal and backup/restore drill. Dedicated aggregate Service Request dashboards remain a follow-up enhancement.
 - Branch separation remains intentional. Latest compare confirms divergence between implementation and `main`; ahead/behind counts are volatile as canonical memory commits continue. No merge, cherry-pick or force-push was performed. Canonical memory remains on `main`, application work on `feature/itoms-foundation`.
+
+
+## Follow-up verification — 2026-11-28
+
+### Current branch separation
+- Latest comparison: `feature/itoms-foundation` is 648 commits ahead of `main`; `main` is 108 commits ahead. The main-only delta from the merge base consists of the six canonical `docs/project-memory/` files. The `development` branch does not exist.
+- Keep project memory on `main` and the application/Blueprint/specialist skills/tests on `feature/itoms-foundation`. No merge/cherry-pick is required or recommended; do not create a substitute integration branch or force-update either branch without an explicit reconciliation plan.
+
+### Decision traceability
+- `FULLSTACK_DECISION_TRACEABILITY.md` now records 29/29 selected options and meanings: 14 historically recovered and 15 newly formulated clarifications (D5–D14, D17–D20 and D26). D4 Option 1 is MySQL as the DBMS. No decisions remain unverified, but the new clarification questions are not represented as recovery of original historical wording.
+
+### Implemented follow-up
+- The SMTP email outbox worker and CLI command are already implemented in the feature branch; production SMTP credentials, sender identity/content/privacy approval and scheduling remain operational gates. Email is opt-in and must not be enabled for real recipients before approval.
+- PR [#20](https://github.com/crystal-qazi/itoms/pull/20) added the approved-document PENDING_DELETE retry worker, per-document row locking, audit events, unit bounds and a MySQL integration regression. It merged to `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`.
+- PR-head CI [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208) passed Python quality/security and MySQL 8.4 migration/integration jobs. Post-merge CI and the later status-document refresh checks were still in progress at this update.
+- Feature-branch status and phase-review documents were corrected for the 29/29 decision traceability, missing `development` branch, current branch divergence, implemented SMTP worker and document retry worker. `main` remains unchanged by application code.
+
+### Release gates still open
+- Manual Chrome browser QA across desktop/tablet/mobile, keyboard-only operation, screen-reader flows, Light/Dark themes and WCAG 2.2 AA automated/manual evidence.
+- Broader cross-service sustained load/deadlock testing and a full manual security assessment.
+- Worker scheduling/supervision, queue/backlog/stale-claim alerting, operational ownership and approved SMTP configuration.
+- Production MySQL credentials, internal HTTPS/reverse proxy, document storage outside web root, reachable Trend Micro ICAP, least-privilege accounts, encrypted backups, restore drill, deployment rehearsal and smoke tests.
+- Document retention/automatic archival, inline preview, historical version downloads, shared folders and approval-request UI integration remain follow-up scope.
+- No production readiness, deployment or compliance certification is claimed.
