@@ -52,7 +52,7 @@ Never reuse development credentials. Restrict the database account to the ITOMS 
 - Separate migration credentials from least-privilege runtime database credentials.
 - Configure and test the approved HTTPS reverse proxy, TLS policy and host firewall.
 - Configure SMTP only after sender identity and recipient privacy are approved. The email worker sends plain-text messages and requires exactly one secure transport mode (STARTTLS or implicit TLS). EMAIL delivery is opt-in per notification; test authentication, certificate validation, failure retry and dead-letter replay against a non-production SMTP relay.
-- Schedule `flask --app itoms notifications-process-email-outbox` only when SMTP is approved and configured. Also schedule the in-app outbox, stale-claim recovery and SLA escalation commands; supervise every worker and alert on failure/backlog.
+- Schedule `flask --app itoms notifications-process-email-outbox` only when SMTP is approved and configured. Also schedule the in-app outbox, stale-claim recovery, SLA escalation and `flask --app itoms documents-retry-pending-deletions --batch-size 25` commands; supervise every worker and alert on failure/backlog. The document retry worker only handles records already approved and blocked in `PENDING_DELETE`.
 - Configure Trend Micro ICAP and test infected, unavailable, malformed and timeout responses.
 - Establish database and document-storage backup schedules, encryption, retention and a tested restore runbook.
 - Complete security assessment, accessibility review, browser/device testing, performance/load testing and department-by-department user acceptance.

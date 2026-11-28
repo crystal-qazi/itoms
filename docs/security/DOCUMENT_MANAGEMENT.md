@@ -25,9 +25,9 @@
 
 - Archiving blocks downloads and revokes all active shares.
 - Permanent deletion requires an APPROVED `DOCUMENT_DELETE` request referencing the exact file and requester.
-- Deletion is two-phase: the record is first marked PENDING_DELETE (which blocks access), stored version files are removed, and metadata is deleted only after filesystem cleanup succeeds. Failed filesystem cleanup leaves the document blocked in PENDING_DELETE for a safe retry.
+- Deletion is two-phase: the record is first marked PENDING_DELETE (which blocks access), stored version files are removed, and metadata is deleted only after filesystem cleanup succeeds. Failed filesystem cleanup leaves the document blocked in PENDING_DELETE. The scheduled `documents-retry-pending-deletions` worker retries cleanup under a per-document MySQL row lock; it never bypasses the original approval or restores document availability.
 - Deletion and all related lifecycle/share actions are audited.
 
 ## Remaining document work
 
-Automated retention policies and scheduled archival, preview, per-version historical downloads, shared folders, approval-request UI integration and a retry worker for PENDING_DELETE filesystem failures remain future work. Until those are delivered, retention is manual and there is no inline preview.
+Automated retention policies and scheduled archival, inline preview, per-version historical downloads, shared folders and approval-request UI integration remain future work. Retention is manual and there is no inline preview. Run `flask --app itoms documents-retry-pending-deletions --batch-size 25` under the dedicated service identity to retry blocked PENDING_DELETE cleanup; supervise the command and alert on repeated failures.

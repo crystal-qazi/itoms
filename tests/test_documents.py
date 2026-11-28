@@ -78,3 +78,15 @@ def test_permanent_delete_returns_not_found_for_missing_document(monkeypatch):
         documents.permanently_delete_document(
             actor_employee_id=1, file_id=1, approval_request_id=1,
         )
+
+
+@pytest.mark.parametrize("batch_size", [0, 101, True, 1.5])
+def test_pending_delete_retry_rejects_invalid_batch_size_before_database(monkeypatch, batch_size):
+    from itoms.services import documents
+
+    monkeypatch.setattr(
+        documents, "get_connection",
+        lambda: pytest.fail("database should not be opened for an invalid batch size"),
+    )
+    with pytest.raises(documents.DocumentError, match="batch size"):
+        documents.retry_pending_document_deletions(batch_size=batch_size)

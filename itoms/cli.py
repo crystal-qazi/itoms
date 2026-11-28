@@ -82,6 +82,17 @@ def register_cli(app: Flask) -> None:
             raise click.ClickException(str(exc)) from exc
         click.echo(f"Outbox item {outbox_id} queued for replay.")
 
+    @app.cli.command("documents-retry-pending-deletions")
+    @click.option("--batch-size", default=25, type=click.IntRange(1, 100))
+    def documents_retry_pending_deletions(batch_size: int) -> None:
+        """Retry cleanup for approved document deletions blocked by filesystem errors."""
+        from itoms.services.documents import retry_pending_document_deletions
+        result = retry_pending_document_deletions(batch_size=batch_size)
+        click.echo(
+            f"Completed {result['completed']} deletion(s); "
+            f"{result['failed']} still blocked; {result['skipped']} already completed elsewhere."
+        )
+
     @app.cli.command("db-migrate")
     def db_migrate() -> None:
         """Apply pending SQL migrations."""
