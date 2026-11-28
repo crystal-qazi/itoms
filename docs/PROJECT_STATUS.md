@@ -26,7 +26,7 @@ Production branch: `main` (not modified)
 - In-app notifications, outbox processing, stale-claim recovery and permission-controlled dead-letter replay.
 - Priority-based incident SLA escalation policy and worker command.
 - Personal allowlisted report builder and CSV export.
-- Document upload/download, signature allowlist, fail-closed Trend Micro ICAP scan, version upload and permission-controlled historical version downloads, expiring/revocable download shares, sensitive-share approval check, archive and approval-gated permanent deletion.
+- Document upload/download, signature allowlist, fail-closed Trend Micro ICAP scan, version upload, permission-controlled historical version downloads and audited restoration of CLEAN historical versions, expiring/revocable download shares, sensitive-share approval check, archive and approval-gated permanent deletion.
 
 ## Operational configuration still required
 
@@ -38,7 +38,7 @@ Production branch: `main` (not modified)
 
 ## Remaining engineering scope
 
-- Document retention policies and scheduled archival; inline preview; shared folders; approval-request UI integration. A bounded PENDING_DELETE filesystem-retry worker and permission-controlled historical version downloads are implemented; scheduling and alerting remain operational gates.
+- Document retention policies and scheduled archival; inline preview; folder/subfolder management; shared folders; advanced search; comments/replies/@mentions; approval-request UI integration. A bounded PENDING_DELETE filesystem-retry worker, permission-controlled historical version downloads and audited version restoration are implemented; scheduling and alerting remain operational gates.
 - Notification preferences and push channels. The SMTP email worker is implemented; production sender approval and configuration remain operational gates.
 - Backup verification/restore workflows and operational runbooks.
 - KBS integration/redesign.
