@@ -57,7 +57,7 @@ Production branch: `main` (not modified)
 
 ## Release status
 
-The feature branch has automated Python, MySQL 8.4 and security-scan CI. The latest completed code-validation run for the document-retry change is [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208), head `11d756ba35179f85c46b004f753fe9253d208aff`: Python compilation, the full pytest suite, dependency audit and Bandit high-severity/high-confidence gate passed; all 44 SQL migrations applied twice idempotently on MySQL 8.4; and the MySQL integration suite passed. The same change was squash-merged into `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5` through PR [#20](https://github.com/crystal-qazi/itoms/pull/20). Post-merge CI run [46168640157](https://github.com/crystal-qazi/itoms/actions/runs/46168640157) passed. Subsequent historical-download and restoration changes are recorded below. This is not a production-readiness certification: broader cross-service deadlock/load evidence, manual security/accessibility review, required external configuration and deployment verification must be completed before production use.
+The feature branch has automated Python, MySQL 8.4 and security-scan CI. The latest document-lifecycle validation is PR [#22](https://github.com/crystal-qazi/itoms/pull/22): CI run [46169672350](https://github.com/crystal-qazi/itoms/actions/runs/46169672350) passed Python compilation, the full pytest suite, dependency audit, Bandit high-severity/high-confidence gate, all 44 MySQL 8.4 migrations twice, and the MySQL integration suite. Post-merge run [46169789488](https://github.com/crystal-qazi/itoms/actions/runs/46169789488) also passed. PRs #20, #21 and #22 are merged into `feature/itoms-foundation`; their individual implementation and test evidence is recorded below. This is not a production-readiness certification: broader cross-service deadlock/load evidence, manual security/accessibility review, required external configuration and deployment verification must be completed before production use.
 
 
 ## Engineering phase review — 2026-11-28
@@ -85,7 +85,7 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 
 ## Branch separation verification — 2026-11-28
 
-- Latest GitHub comparison: `feature/itoms-foundation` is 648 commits ahead of `main`; `main` is 108 commits ahead of the feature branch.
+- As of this 2026-11-28 review, GitHub comparison reports `feature/itoms-foundation` 654 commits ahead of `main` and `main` 112 commits ahead of the feature branch. Counts are volatile as both histories receive documentation commits.
 - The main-only delta from the merge base is confined to the six canonical `docs/project-memory/` files. The feature branch contains the application, Blueprint, specialist skills, tests and implementation documentation.
 - The `development` branch does not exist. Do not create a replacement integration branch or merge/cherry-pick either history without an explicit reconciliation plan. Keep canonical project memory on `main` and implementation on `feature/itoms-foundation`.
 - The document retry worker is merged into the implementation branch; `main` remains unchanged by application code.
