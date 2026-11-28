@@ -67,8 +67,8 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 
 ## Verification refresh — 2026-11-28
 
-- Rechecked against current GitHub state. The implementation branch head at this review is `993831316e44aaa3aeeacaec8c05959c443dd465`.
-- GitHub Actions run [46150224980](https://github.com/crystal-qazi/itoms/actions/runs/46150224980) tested that exact head and completed successfully. Both required jobs passed: `python-quality` and `mysql-migrations`.
+- Rechecked against current GitHub state. Application-code commit `993831316e44aaa3aeeacaec8c05959c443dd465` was the code head tested by GitHub Actions; two subsequent commits on `feature/itoms-foundation` (`cf30a232829dc77afd79bf5401153d1778a9ed84` and `4c291b0d7bf82737a74a40adb14b9c8060e65044`) update documentation only.
+- GitHub Actions run [46150224980](https://github.com/crystal-qazi/itoms/actions/runs/46150224980) tested the exact application-code commit `993831316e44aaa3aeeacaec8c05959c443dd465` and completed successfully. Both required jobs passed: `python-quality` and `mysql-migrations`.
 - Job-step evidence confirms Python source compilation, the full automated test suite, dependency audit and Bandit high-severity/high-confidence checks passed. The MySQL 8.4 job applied all migrations twice and ran the approval-service integration tests successfully.
 - This is the newest verified CI run, superseding earlier references to run `46126319001` as the latest run. No claim is made that browser-based accessibility QA, manual security review, sustained cross-service load/deadlock testing, worker supervision/alerting, production configuration, deployment rehearsal or backup/restore validation have been completed.
 - Current phase disposition remains: Phase A has 13/29 Full-Stack decisions traceable, with 16 exact historical selections still unverified; Phase B repository skill packages are complete (21 files); Phase C Service Request Blueprint Section 7.4 design is complete; Phase D core implementation and automated CI are complete, while manual and operational release gates remain open.
