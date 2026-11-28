@@ -24,6 +24,7 @@
 | 14 | Option 3 | Comprehensive data integrity: application validation plus MySQL constraints (NOT NULL, UNIQUE, FOREIGN KEY and CHECK where appropriate), transaction-safe business rules, referential-integrity checks, consistency validation and controlled correction procedures. Does not add automated reconciliation, anomaly detection, integrity monitoring, immutable audit evidence or automated recovery workflows. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D14 wording/options were unavailable; not represented as recovery of the original question. |
 | 15 | Option 1 | Developer may test and accept their own code; no mandatory independent code-review gate. Appropriate testing and evidence remain required. | Recovered user selection |
 | 16 | Option 3 | Comprehensive synchronized engineering documentation: docstrings, type hints, API documentation, ADRs, database/module documentation and developer guides; avoid redundant/stale material. | Recovered user selection |
+| 17 | Option 3 | Comprehensive REST API architecture: consistent REST conventions, API versioning, authentication and authorization, pagination, filtering, rate limiting, API documentation and consistent response contracts. Does not add API gateway, centralized policy enforcement, service discovery, advanced throttling, lifecycle governance or API analytics. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D17 wording/options were unavailable; not represented as recovery of the original question. |
 | 21 | Option 3 | Scalability-by-Design: stateless services where practical, efficient MySQL, background workers, configurable limits and horizontal-scaling readiness. | Recovered user selection |
 | 22 | Option 3 | Production-Readiness Checklist: tests, security, configuration, migration safety, backup/recovery, health checks, logging/monitoring, rollback plan and deployment documentation. | Recovered user selection |
 | 23 | Option 2 | Standard Git Workflow: feature branches, meaningful commits, development testing, verified merge to main; main triggers production deployment; no mandatory PR approval. | Recovered user selection; reconcile carefully with current branch separation and explicit production gates |
@@ -37,8 +38,7 @@
 
 | Decision(s) | Current evidence | Required action |
 |---|---|---|
-| 17–20 | Exact historical questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
-| 17–20 | Exact questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
+| 18–20 | Exact historical questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 26 | Option 2, “Standard reusable patterns,” was recommended in the planning discussion, but the user's final selection is not present in retrieved context. | Keep unconfirmed until original user selection is recovered. |
 
 ## Important consistency notes
@@ -51,6 +51,6 @@
 
 ## Current traceability result
 
-- **24 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5–D14 are newly formulated clarifications).
-- **5 of 29** remain unverified: 17–20 and 26.
+- **25 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5–D14 and D17 are newly formulated clarifications).
+- **4 of 29** remain unverified: 18–20 and 26.
 - This is a traceability status, not a proposal to reopen the finalized planning questionnaire.
