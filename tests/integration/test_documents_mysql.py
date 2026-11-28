@@ -196,6 +196,18 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
     )
     assert original_content == b"%PDF-1.7 safe integration fixture"
     assert second_content == b"%PDF-1.7 second version"
+    restored = documents.restore_document_version(
+        actor_employee_id=employee_id, file_id=result["file_id"],
+        version_id=original_version["file_version_id"],
+    )
+    assert restored["version_number"] == 3
+    assert restored["scan_status"] == "CLEAN"
+    restored_content, restored_name, restored_mime = download_document(
+        employee_id=employee_id, file_id=result["file_id"],
+    )
+    assert restored_content == b"%PDF-1.7 safe integration fixture"
+    assert restored_name.endswith("-restored-v1.pdf")
+    assert restored_mime == "application/pdf"
 
     connection = get_connection()
     cursor = connection.cursor()
@@ -248,6 +260,11 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
         employee_id=recipient_id, file_id=result["file_id"]
     )
     assert shared_content == b"%PDF-1.7 second version"
+    with pytest.raises(documents.DocumentError, match="not found"):
+        documents.restore_document_version(
+            actor_employee_id=recipient_id, file_id=result["file_id"],
+            version_id=original_version["file_version_id"],
+        )
     shared_versions = documents.list_document_versions(employee_id=recipient_id, file_id=result["file_id"])
     shared_original = next(item for item in shared_versions if item["version_number"] == 1)
     assert shared_original["can_download"] is True
