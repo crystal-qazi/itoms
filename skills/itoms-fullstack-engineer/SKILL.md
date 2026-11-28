@@ -37,6 +37,12 @@ Implement and maintain ITOMS as a coherent, secure, maintainable, production-ori
 - No formal technical-debt register is required by the finalized decision.
 - Avoid needless abstraction or premature optimization; nevertheless, do not leave unsafe, broken, or untested work and represent limitations honestly.
 
+## Reusable engineering patterns
+- Apply the documented templates, shared utilities, coding conventions and reference implementations in `references/reusable-patterns.md` for recurring cross-stack concerns.
+- Reuse existing project abstractions before creating new ones; keep abstractions focused and avoid needless indirection.
+- Keep patterns consistent across modules, and update the pattern reference when an approved recurring pattern materially changes.
+- Apply lightweight consistency checks during implementation and self-review. No centrally governed pattern library, automated architectural enforcement or mandatory pattern-compliance gate is required by D26.
+
 ## Validation
 Use the comprehensive sample-module validation checklist in `references/validation-checklist.md` as the skill acceptance test. Validation should cover architecture, native MySQL, API and frontend/backend integration, tests and security, documentation, and deployment readiness.
 
@@ -50,3 +56,4 @@ Use the comprehensive sample-module validation checklist in `references/validati
 - `references/engineering-playbook.md`
 - `references/validation-checklist.md`
 - `references/decision-baseline.md`
+- `references/reusable-patterns.md`
