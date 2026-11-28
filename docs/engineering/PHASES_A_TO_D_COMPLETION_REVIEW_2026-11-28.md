@@ -14,7 +14,7 @@ The actual ITOMS implementation branch was inspected after correcting an earlier
 | A — Decision traceability | Complete (29/29 traceable) | All 29 selected options and meanings are recorded in the canonical traceability register. | 14 selections are historically recovered; 15 (D5–D14, D17–D20 and D26) are newly formulated user clarifications and are not represented as recovery of original question wording. |
 | B — Specialist skills | Complete at repository-package level | UI/UX v1.0.0, Full-Stack v1.0.0 and Security v1.0.0 packages and their references/templates are present on the implementation branch; 21 files verified. | Local installation in OpenCode/Qoder/Hermes is not verified. |
 | C — Service Request design | Complete for the implemented Section 7.4 slice | Scope, architecture, workflow, permission keys/scoping, database migrations, UI and test coverage are documented in architecture and validation docs and reflected in implementation. | Dedicated aggregate dashboards/analytics and broader reporting remain follow-up enhancements, not blockers to the basic Section 7.4 slice. |
-| D — Implementation and automated validation | Core modules and representative slices implemented; CI verified | Flask routes, services, Jinja/Bootstrap UI, 44 SQL migrations, unit/API/MySQL tests, audit and transactional notifications are present. The document PENDING_DELETE retry worker was added and merged through PR #20; CI run 46168493208 passed. | Manual WCAG/accessibility, browser QA, broad load/deadlock testing, worker supervision/alerting, backup/restore and deployment gates remain open. No production-readiness claim. |
+| D — Implementation and automated validation | Core modules and representative slices implemented; CI verified | Flask routes, services, Jinja/Bootstrap UI, 44 SQL migrations, unit/API/MySQL tests, audit and transactional notifications are present. Document deletion recovery, historical version downloads and audited version restoration were merged through PRs #20–#22; latest post-merge CI run 46169789488 passed. | Manual WCAG/accessibility, browser QA, broad load/deadlock testing, worker supervision/alerting, backup/restore and deployment gates remain open. No production-readiness claim. |
 
 ## Phase A — decision traceability baseline
 
@@ -143,7 +143,7 @@ No new application code or database migration was added in this review because t
 
 ## Branch separation verification — 2026-11-28
 
-- Latest GitHub comparison: `feature/itoms-foundation` is 648 commits ahead of `main`; `main` is 108 commits ahead of the feature branch.
+- As of this 2026-11-28 review, GitHub comparison reports `feature/itoms-foundation` 654 commits ahead of `main` and `main` 112 commits ahead of the feature branch. Counts are volatile as both histories receive documentation commits.
 - The main-only delta from the merge base is confined to the six canonical `docs/project-memory/` files. The feature branch contains the application, Blueprint, specialist skills, tests and implementation documentation.
 - The `development` branch does not exist. Do not create a replacement integration branch or merge/cherry-pick either history without an explicit reconciliation plan. Keep canonical project memory on `main` and implementation on `feature/itoms-foundation`.
 - The document retry worker is merged into the implementation branch; `main` remains unchanged by application code.
