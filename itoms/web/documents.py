@@ -11,7 +11,7 @@ from itoms.services.documents import (
     DocumentError, list_allowed_file_types, list_documents, list_document_shares,
     set_file_type_allowlist, upload_document, upload_document_version,
     create_document_share, revoke_document_share, download_document,
-    list_document_versions, archive_document, permanently_delete_document,
+    list_document_versions, download_document_version, archive_document, permanently_delete_document,
 )
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/documents")
@@ -171,6 +171,26 @@ def permanent_delete(file_id: int):
     except (DocumentError, ValueError, TypeError) as exc:
         flash(str(exc) or "Invalid deletion approval.", "danger")
     return redirect(url_for("documents.index"))
+
+
+
+@documents_bp.get("/<int:file_id>/versions/<int:version_id>/download")
+@login_required
+def version_download(file_id: int, version_id: int):
+    try:
+        content, filename, mime_type = download_document_version(
+            employee_id=g.employee_id, file_id=file_id, version_id=version_id,
+        )
+    except DocumentError:
+        abort(404)
+    response = make_response(send_file(
+        BytesIO(content), mimetype=mime_type, as_attachment=True,
+        download_name=filename, conditional=False,
+    ))
+    response.headers["Cache-Control"] = "private, no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @documents_bp.get("/<int:file_id>/download")
