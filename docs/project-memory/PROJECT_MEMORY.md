@@ -1,7 +1,7 @@
 # ITOMS — Master Project Memory
 
 **Last synchronized:** 2026-11-28  
-**Status:** Planning baseline finalized; Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation`; historical decision traceability and manual/operational release gates remain open.  
+**Status:** Planning baseline finalized; Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (current head `993831316e44aaa3aeeacaec8c05959c443dd465` passed CI run `46150224980`); historical decision traceability and manual/operational release gates remain open.  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
 > This is the living project memory summary. Read [MEMORY_POLICY.md](./MEMORY_POLICY.md) before every ITOMS task. This file is updated after each task.
@@ -294,3 +294,13 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Added `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` and synchronized `docs/PROJECT_STATUS.md` and `docs/specialist-skills-integration-status.md` on the implementation branch.
 - Phase disposition: A partially complete (16 exact historical decisions remain unrecovered); B complete at repository package level; C complete for the implemented Service Request design; D core implementation and automated CI complete. Manual WCAG/browser QA, broad load/deadlock testing, worker monitoring, production configuration, deployment and backup/restore gates remain open.
 - No application code, database migration or production branch was changed during this review. No branch merge, force-push or production deployment was performed.
+
+
+### 2026-11-28 — Latest A–D verification refresh
+- Re-read `MEMORY_POLICY.md` and this canonical project-memory file before continuing the ITOMS task.
+- Rechecked repository branches and confirmed `main` remains the canonical memory branch while `feature/itoms-foundation` remains the application branch. No merge, cherry-pick, force-push, or production deployment was performed.
+- Latest implementation branch head inspected: `993831316e44aaa3aeeacaec8c05959c443dd465` (`feature/itoms-foundation`). GitHub Actions run [46150224980](https://github.com/crystal-qazi/itoms/actions/runs/46150224980) for this exact head completed successfully. Both `python-quality` and `mysql-migrations` jobs passed; steps confirm Python compilation, full test suite, dependency/security audit, MySQL 8.4 migration application twice, and approval-service MySQL integration tests all passed.
+- The newest run supersedes the prior status reference to run `46126319001` as the latest CI evidence. It does not close manual browser/accessibility QA, sustained cross-service load/deadlock, worker supervision/alerting, production configuration, deployment rehearsal, or backup/restore gates.
+- Personal-context recovery found no exact user selections for Full-Stack Decisions 4, 5–14, 17–20 or 26, nor the full Q1–Q275 questionnaire answer set. D4 Option 3 remains an assistant recommendation only and conflicts with the approved native-MySQL/no-ORM baseline. Phase A must remain evidence-limited; no decisions were guessed.
+- All 21 specialist skill source files remain verified in the implementation branch. Repository presence is confirmed; installation in OpenCode, Qoder and Hermes is not verifiable from GitHub.
+- Phase disposition remains: A traceability register complete but 16 historical selections unverified; B repository skill packages complete; C Service Request Section 7.4 design complete; D core implementation and automated CI complete, with manual/operational release gates outstanding.
