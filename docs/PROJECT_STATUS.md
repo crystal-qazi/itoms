@@ -32,14 +32,14 @@ Production branch: `main` (not modified)
 
 - Configure MySQL production credentials and secrets using the deployment environment.
 - Configure document storage outside the web root and a reachable Trend Micro ICAP service. Until configured, uploaded documents remain quarantined.
-- Schedule trusted workers for in-app notification outbox processing, stale outbox recovery and incident SLA escalation. The app does not install a scheduler.
+- Schedule trusted workers for in-app notification outbox processing, stale outbox recovery, incident SLA escalation and retrying approved document deletions blocked in `PENDING_DELETE`. The app does not install a scheduler.
 - Configure Grafana webhook identity/secret and service employee identity.
-- Configure SMTP only after the approved SMTP integration is implemented; email outbox rows are not claimed by the in-app worker.
+- The secure SMTP email outbox worker is implemented; configure production SMTP credentials and approve sender identity, message content/privacy policy and schedule before enabling email delivery.
 
 ## Remaining engineering scope
 
-- Document retention policies and scheduled archival; preview; historical version downloads; retry worker for PENDING_DELETE filesystem failures.
-- Email notifications, notification preferences and push channels.
+- Document retention policies and scheduled archival; inline preview; historical version downloads; shared folders; approval-request UI integration. A bounded PENDING_DELETE filesystem-retry worker is implemented; scheduling and alerting remain operational gates.
+- Notification preferences and push channels. The SMTP email worker is implemented; production sender approval and configuration remain operational gates.
 - Backup verification/restore workflows and operational runbooks.
 - KBS integration/redesign.
 - Business-hour calendars and pause conditions for SLA.
@@ -73,3 +73,11 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - This is the newest verified CI run, superseding earlier references to run `46126319001` as the latest run. No claim is made that browser-based accessibility QA, manual security review, sustained cross-service load/deadlock testing, worker supervision/alerting, production configuration, deployment rehearsal or backup/restore validation have been completed.
 - Current phase disposition remains: Phase A has 13/29 Full-Stack decisions traceable, with 16 exact historical selections still unverified; Phase B repository skill packages are complete (21 files); Phase C Service Request Blueprint Section 7.4 design is complete; Phase D core implementation and automated CI are complete, while manual and operational release gates remain open.
 - No application code, database migration, branch merge, force-push or production deployment was performed in this documentation refresh.
+
+
+## Document deletion recovery — 2026-11-28
+
+- Added a bounded `documents-retry-pending-deletions` CLI worker for approved documents left in `PENDING_DELETE` after filesystem cleanup errors.
+- The worker locks each document row in MySQL while removing the current and historical version files, then deletes related metadata and writes a system-attributed audit event. It preserves the blocked state and records a failure audit event when cleanup remains unavailable; it never restores access or bypasses the original approval.
+- Added unit validation for batch bounds and a MySQL integration regression that forces the initial unlink to fail, then verifies the worker removes all versions and metadata on retry.
+- Verification is pending GitHub Actions for the feature branch; no local execution or production scheduling is claimed.
