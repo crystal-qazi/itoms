@@ -17,6 +17,7 @@
 | 7 | Option 4 | Hybrid MySQL connection management: centralized connection management with pooling where appropriate, configurable pool limits and timeouts, transaction-safe lifecycle handling, health checks, and reliable cleanup. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D7 wording/options were unavailable; not represented as recovery of the original question. |
 | 8 | Option 4 | Comprehensive transaction strategy: centralized transaction boundaries, atomic multi-step operations, rollback guarantees, deliberate isolation-level decisions, deadlock handling, and safe retry policies where appropriate. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D8 wording/options were unavailable; not represented as recovery of the original question. |
 | 9 | Option 4 | Comprehensive database performance engineering: indexing strategy, execution-plan analysis, query profiling, slow-query monitoring, pagination optimization, workload analysis, and ongoing performance tuning. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D9 wording/options were unavailable; not represented as recovery of the original question. |
+| 10 | Option 2 | Scheduled automated database backups with a defined retention policy. This selection does not by itself include point-in-time recovery, off-site encryption, restore drills, or formal RPO/RTO commitments. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D10 wording/options were unavailable; not represented as recovery of the original question. |
 | 15 | Option 1 | Developer may test and accept their own code; no mandatory independent code-review gate. Appropriate testing and evidence remain required. | Recovered user selection |
 | 16 | Option 3 | Comprehensive synchronized engineering documentation: docstrings, type hints, API documentation, ADRs, database/module documentation and developer guides; avoid redundant/stale material. | Recovered user selection |
 | 21 | Option 3 | Scalability-by-Design: stateless services where practical, efficient MySQL, background workers, configurable limits and horizontal-scaling readiness. | Recovered user selection |
@@ -32,7 +33,7 @@
 
 | Decision(s) | Current evidence | Required action |
 |---|---|---|
-| 10–14 | Exact historical questions, selected options and rationales not present in retrievable source context. D5–D9 have now been confirmed through newly formulated clarifications, not recovered verbatim. | Recover the remaining original questions/options from planning conversation/export where possible; do not derive them from code or Blueprint. |
+| 11–14 | Exact historical questions, selected options and rationales not present in retrievable source context. D5–D10 have now been confirmed through newly formulated clarifications, not recovered verbatim. | Recover the remaining original questions/options from planning conversation/export where possible; do not derive them from code or Blueprint. |
 | 17–20 | Exact questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 26 | Option 2, “Standard reusable patterns,” was recommended in the planning discussion, but the user's final selection is not present in retrieved context. | Keep unconfirmed until original user selection is recovered. |
 
@@ -46,6 +47,6 @@
 
 ## Current traceability result
 
-- **19 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5–D9 are newly formulated clarifications).
-- **10 of 29** remain unverified: 10–14, 17–20 and 26.
+- **20 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5–D10 are newly formulated clarifications).
+- **9 of 29** remain unverified: 11–14, 17–20 and 26.
 - This is a traceability status, not a proposal to reopen the finalized planning questionnaire.
