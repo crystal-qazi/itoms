@@ -1,7 +1,7 @@
 # ITOMS — Master Project Memory
 
 **Last synchronized:** 2026-11-28  
-**Status:** Planning baseline finalized; substantial application implementation exists on `feature/itoms-foundation`; Service Request release gates and branch reconciliation remain open.  
+**Status:** Planning baseline finalized; Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation`; historical decision traceability and manual/operational release gates remain open.  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
 > This is the living project memory summary. Read [MEMORY_POLICY.md](./MEMORY_POLICY.md) before every ITOMS task. This file is updated after each task.
@@ -76,6 +76,12 @@ The user wants three specialist skills retained as standing standards for ChatGP
 - Expected documentation includes docstrings, type hints, API documentation, architecture decision records, database documentation, module documentation, and developer guides.
 - Documentation must stay synchronized with implementation and avoid redundant or stale material.
 
+### Additional recovered Full-Stack decisions
+- Decisions 1–3: Option 3, Principal Full-Stack Engineer; Option 3, independent architecture authority within finalized requirements/stack/security policies; Option 3, Modular Monolith + Layered Architecture.
+- Decisions 21–25: Option 3 Scalability-by-Design; Option 3 Production-Readiness Checklist; Option 2 Standard Git Workflow; Option 3 Comprehensive Engineering Playbook; Option 1 Basic Self-Review.
+- Decisions 27–29: Option 1 Flexible Technical Debt Management; Option 2 Controlled Working Autonomy; Option 3 Comprehensive Skill Validation.
+- The exact selections for Decisions 4, 5–14, 17–20 and 26 remain unverified. See [FULLSTACK_DECISION_TRACEABILITY.md](./FULLSTACK_DECISION_TRACEABILITY.md). Do not infer missing selections. Decision 4's Option 3 appeared only as a recommendation and conflicts with the explicit no-ORM implementation constraint; it is not recorded as selected.
+
 ## 6. Confirmed implementation technology and design standards currently recovered
 
 - Backend framework: **Flask**.
@@ -94,12 +100,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 2. **Approved blueprint:** The full `docs/MASTER_REQUIREMENTS_AND_SYSTEM_BLUEPRINT.md` exists on `feature/itoms-foundation` (835 lines in the branch comparison); the planning baseline is therefore recoverable from GitHub.
 3. **Implementation branch:** `feature/itoms-foundation` contains a substantial Flask/MySQL application, 44 numbered migrations, specialist skills, tests, CI, architecture notes, setup/deployment guidance, and module implementations. Its README describes it as active development, not a production release.
 4. **Earlier baseline branch:** `foundation/engineering-skills-baseline` also exists and is an earlier engineering baseline.
-5. **Branch relationship:** Fresh GitHub comparison on 2026-11-28 reports `main...feature/itoms-foundation` as `diverged`: the implementation branch is **627 commits ahead** of `main` (merge base `19ae415a35bafa33ca9638c220e72b513ca14725`; `main` head `c67fdb49fe5e48ae3998af2ae65ca46b7ad48b4f`). A second comparison from merge base `19ae415a35bafa33ca9638c220e72b513ca14725` to `main` shows the main-only delta from the merge base consists solely of the four `docs/project-memory/` files; no application code differs on the main-only side. The behind count naturally increases with each canonical memory commit and is intentionally not treated as application-branch drift. This divergence is intentional: keep canonical memory on `main` and application implementation on `feature/itoms-foundation`. Do not merge/cherry-pick the memory-only commits into the implementation branch or force-push either branch.
+5. **Branch relationship:** Latest GitHub comparison on 2026-11-28 reports `main...feature/itoms-foundation` as `diverged`: implementation is **631 commits ahead and 66 commits behind** (merge base `19ae415a35bafa33ca9638c220e72b513ca14725`). The behind count includes the canonical project-memory-only history on `main`; this divergence is intentional. Keep canonical memory on `main` and application implementation on `feature/itoms-foundation`. Do not merge/cherry-pick memory-only commits into the implementation branch or force-push either branch.
 6. **Specialist skills:** UI/UX Engineer v1.0.0, Full-Stack Engineer v1.0.0, and Security Engineer v1.0.0 skill files and references are present on `feature/itoms-foundation`. Their availability on that branch is confirmed; local agent installation/configuration remains unverified/pending.
 7. **Service Request representative validation:** `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md` records CI run `46119899408`: 182 Python tests passed, 56 skipped; 43 migrations applied and rerun idempotently; 56 Service Request MySQL integration tests passed. These are recorded CI results, not tests rerun during the 2026-11-28 review.
 8. **Service Request security/concurrency evidence:** CI-verified MySQL tests now cover cross-scope read denial and HTTP mutation denial (PRs #1, #2, #4); audit rollback for request creation, comments, assignment and status plus notification/outbox atomicity (PRs #1, #5, #6, #8, #9); two-connection competing status transitions with stale-transition rejection (PR #11); concurrent outbox claims using `FOR UPDATE SKIP LOCKED` with disjoint batches (PR #13); four-worker stale-claim recovery with exactly-once retry increments and audit events (PR #16); and eight-worker outbox claim contention across 80 rows with disjoint batches (PR #18). PR #16 also adds migration 044 and forces the recovery query onto its composite index. Required `python-quality` and `mysql-migrations` jobs passed for all code-test PRs. See `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md` and `docs/architecture/NOTIFICATIONS.md`. Remaining gates are broader cross-service sustained load/deadlock testing, accessibility review/scanning, operational worker/backlog alerting and supervision, production deployment/backup/restore validation, and deciding whether dedicated dashboards/aggregate analytics are needed.
 9. **Migration count:** Resolved. The complete Git tree contains exactly 44 SQL migration files under `itoms/db/migrations/versions/`, numbered consecutively `001`–`044`. README was corrected through PR [#3](https://github.com/crystal-qazi/itoms/pull/3), merged to `feature/itoms-foundation` as squash commit `cadf80cedd6b40febc7738c2d98a7de34351c1e3`. This was a documentation-only change; no CI workflow was triggered for the docs-only branch.
-10. **Full questionnaire history:** Exact Q1–Q275 selected options and rationales still require backfill from source conversations/decision records. Do not reconstruct by guess.
+10. **Full questionnaire/Full-Stack decision history:** Exact Q1–Q275 selections/rationales still require source backfill. For Full-Stack Decisions 1–29, 13 selections are now traceable; Decisions 4, 5–14, 17–20 and 26 remain unverified. Do not reconstruct by guess.
 11. **Full-stack skill package:** The v1.0.0 skill and references are present in the feature branch. A separately generated/validated ZIP package is not confirmed by this review.
 12. **Production status:** No production readiness or release approval is established. Continue module-level specialist validation and safe deployment gates.
 
@@ -116,13 +122,13 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 ## 9. Memory and project backlog
 
 - [ ] Backfill exact Q1–Q275 questionnaire decisions from original source records; do not reconstruct missing option selections or rationales from the Blueprint alone.
-- [ ] Add a decision register with status and traceability after source records are available.
+- [x] Add `FULLSTACK_DECISION_TRACEABILITY.md` with confirmed selections, provenance limits and explicit unknowns; historical source recovery for Decisions 4, 5–14, 17–20 and 26 remains open.
 - [ ] Record the eight teams by their approved names and responsibilities from the full blueprint.
 - [x] Verify branch divergence is intentional: the 54 commits on `main` since merge base add only the four canonical `docs/project-memory/` files; keep these on `main` and do not merge them into the implementation branch.
 - [ ] Record the implementation roadmap and milestone status from the approved blueprint.
 - [ ] Decide and execute a safe reconciliation of the 613-ahead/3-behind `feature/itoms-foundation` branch with the memory-bearing `main`; preserve all work and do not force-push.
 - [x] Resolve the README migration-count discrepancy: 44 SQL migrations exist, numbered `001`–`044`; README corrected and merged.
-- [ ] Complete the open Service Request security, accessibility, operational and deployment gates in `IMPLEMENTATION_REVIEW_2026-11-28.md`.
+- [ ] Complete the remaining Service Request manual accessibility/browser QA, broad load/deadlock, worker operations, production configuration, deployment and backup/restore gates in `IMPLEMENTATION_REVIEW_2026-11-28.md`.
 - [ ] Verify local agent skill installation/configuration for OpenCode, Qoder and Hermes.
 - [ ] If a distributable Full-Stack skill ZIP is still desired, prepare and validate it; the source skill package already exists on the feature branch.
 
@@ -277,3 +283,14 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - PR [#18](https://github.com/crystal-qazi/itoms/pull/18) was squash-merged as `04ab4923c46fbc5fd995ff29e835f237757439dc`.
 - Documentation-only PR [#19](https://github.com/crystal-qazi/itoms/pull/19) synchronized notification architecture and specialist validation records; squash-merged as `ca1216b61081877321fb925a5fb60b427ef3ce7a`.
 - This is bounded eight-worker contention evidence, not sustained throughput/capacity certification. Broad load/deadlock testing remains open.
+
+
+### 2026-11-28 — ITOMS engineering phases A–D review
+- Corrected repository targeting after reading the canonical project-memory policy: `foundation/engineering-skills-baseline` is a documentation-only baseline; the actual Flask/MySQL application is on `feature/itoms-foundation`.
+- Recovered additional exact Full-Stack selections from prior planning context and created `docs/project-memory/FULLSTACK_DECISION_TRACEABILITY.md` on `main`. Confirmed 13 of 29 decisions; Decisions 4, 5–14, 17–20 and 26 remain unverified. Decision 4's Option 3 was only an assistant recommendation and conflicts with the approved no-ORM constraint; it is not treated as a user selection.
+- Verified all 21 specialist skill package files on `feature/itoms-foundation`: UI/UX (8), Full-Stack (4), Security (9). Local OpenCode/Qoder/Hermes installation remains unverified.
+- Inspected the actual Service Request routes, service, templates, migrations, tests, architecture and specialist validation record. Core Blueprint Section 7.4 capabilities are implemented, including configurable categories/priorities, assignment, lifecycle, pending reasons, comments, audit history, notification/outbox enqueueing, advanced search, scope-aware pagination and shared reporting.
+- Verified GitHub Actions run [46126319001](https://github.com/crystal-qazi/itoms/actions/runs/46126319001): both `python-quality` and `mysql-migrations` completed successfully. Earlier Service Request-specific CI and follow-up negative authorization, CSRF, rollback and concurrency regressions are documented in `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md`.
+- Added `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` and synchronized `docs/PROJECT_STATUS.md` and `docs/specialist-skills-integration-status.md` on the implementation branch.
+- Phase disposition: A partially complete (16 exact historical decisions remain unrecovered); B complete at repository package level; C complete for the implemented Service Request design; D core implementation and automated CI complete. Manual WCAG/browser QA, broad load/deadlock testing, worker monitoring, production configuration, deployment and backup/restore gates remain open.
+- No application code, database migration or production branch was changed during this review. No branch merge, force-push or production deployment was performed.
