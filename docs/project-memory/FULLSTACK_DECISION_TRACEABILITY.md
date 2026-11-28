@@ -11,6 +11,7 @@
 | 1 | Option 3 | Principal Full-Stack Engineer: owns architecture, backend/frontend, database, APIs, scalability, standards, quality and integration. | Recovered user selection |
 | 2 | Option 3 | Independent architecture authority within finalized requirements, approved Python/Flask/MySQL/Bootstrap stack and security policies. | Recovered user selection |
 | 3 | Option 3 | Modular Monolith + Layered Architecture. | Recovered user selection |
+| 4 | Option 1 | MySQL as the database management system (DBMS). This is the database-platform decision, not a SQL access-pattern decision. | Explicit user clarification, 2026-11-28; supersedes the earlier misinterpretation as “Direct SQL.” |
 | 15 | Option 1 | Developer may test and accept their own code; no mandatory independent code-review gate. Appropriate testing and evidence remain required. | Recovered user selection |
 | 16 | Option 3 | Comprehensive synchronized engineering documentation: docstrings, type hints, API documentation, ADRs, database/module documentation and developer guides; avoid redundant/stale material. | Recovered user selection |
 | 21 | Option 3 | Scalability-by-Design: stateless services where practical, efficient MySQL, background workers, configurable limits and horizontal-scaling readiness. | Recovered user selection |
@@ -26,14 +27,13 @@
 
 | Decision(s) | Current evidence | Required action |
 |---|---|---|
-| 4 | Option 3 (SQLAlchemy ORM + Repository Pattern + explicit transactions/constraints/migrations) appeared as a recommendation only; no selected option was recovered. The approved ITOMS implementation baseline explicitly uses native parameterized MySQL SQL without an ORM. | Preserve the no-ORM project constraint. Do not claim that Option 3 was selected; retrieve original user selection if available. |
 | 5–14 | Exact questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 17–20 | Exact questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 26 | Option 2, “Standard reusable patterns,” was recommended in the planning discussion, but the user's final selection is not present in retrieved context. | Keep unconfirmed until original user selection is recovered. |
 
 ## Important consistency notes
 
-1. The approved implementation baseline and actual code use Flask/Python, native MySQL with parameterized SQL, Flask/Jinja2, Bootstrap and modular JavaScript; no ORM and no Docker.
+1. The approved implementation baseline and actual code use Flask/Python, MySQL with parameterized SQL, Flask/Jinja2, Bootstrap and modular JavaScript; no ORM and no Docker.
 2. Do not backfill Decision 4 from its assistant recommendation. The explicit no-ORM constraint remains controlling regardless of the missing historical selection.
 3. Decision 23 describes a standard feature-branch workflow and says main triggers production deployment. The current repository deliberately keeps canonical project memory on `main` and implementation on `feature/itoms-foundation`; this divergence must not be collapsed casually. Production deployment remains unapproved until its separate readiness gates pass.
 4. Decision 25's basic self-review does not conflict with CI, security checks, integration tests or manual release gates; it only rejects a mandatory independent code-review gate and an elaborate self-review report.
@@ -41,6 +41,6 @@
 
 ## Current traceability result
 
-- **13 of 29** decisions have a recovered selected option and meaning in available context.
-- **16 of 29** remain unverified: 4, 5–14, 17–20 and 26.
+- **14 of 29** decisions have a recovered selected option and meaning in available context.
+- **15 of 29** remain unverified: 5–14, 17–20 and 26.
 - This is a traceability status, not a proposal to reopen the finalized planning questionnaire.
