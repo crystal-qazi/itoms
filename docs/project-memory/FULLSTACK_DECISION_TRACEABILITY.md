@@ -14,6 +14,7 @@
 | 4 | Option 1 | MySQL as the database management system (DBMS). This is the database-platform decision, not a SQL access-pattern decision. | Explicit user clarification, 2026-11-28; supersedes the earlier misinterpretation as “Direct SQL.” |
 | 5 | Option 2 | Native MySQL with a Repository/Data Access Layer: use parameterized SQL in dedicated data-access modules, separate from Flask routes and business logic. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D5 wording/options were unavailable; not represented as recovery of the original question. |
 | 6 | Option 4 | Hybrid schema migration workflow: version-controlled SQL migration files with automated execution and validation in development/CI, plus controlled approval for production. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D6 wording/options were unavailable; not represented as recovery of the original question. |
+| 7 | Option 4 | Hybrid MySQL connection management: centralized connection management with pooling where appropriate, configurable pool limits and timeouts, transaction-safe lifecycle handling, health checks, and reliable cleanup. | Explicit user selection, 2026-11-28, in a newly formulated clarification because the original historical D7 wording/options were unavailable; not represented as recovery of the original question. |
 | 15 | Option 1 | Developer may test and accept their own code; no mandatory independent code-review gate. Appropriate testing and evidence remain required. | Recovered user selection |
 | 16 | Option 3 | Comprehensive synchronized engineering documentation: docstrings, type hints, API documentation, ADRs, database/module documentation and developer guides; avoid redundant/stale material. | Recovered user selection |
 | 21 | Option 3 | Scalability-by-Design: stateless services where practical, efficient MySQL, background workers, configurable limits and horizontal-scaling readiness. | Recovered user selection |
@@ -29,7 +30,7 @@
 
 | Decision(s) | Current evidence | Required action |
 |---|---|---|
-| 7–14 | Exact historical questions, selected options and rationales not present in retrievable source context. D5 and D6 have now been confirmed through newly formulated clarifications, not recovered verbatim. | Recover the remaining original questions/options from planning conversation/export where possible; do not derive them from code or Blueprint. |
+| 8–14 | Exact historical questions, selected options and rationales not present in retrievable source context. D5–D7 have now been confirmed through newly formulated clarifications, not recovered verbatim. | Recover the remaining original questions/options from planning conversation/export where possible; do not derive them from code or Blueprint. |
 | 17–20 | Exact questions, selected options and rationales not present in retrievable source context. | Recover from original planning conversation/export; do not derive from code or Blueprint. |
 | 26 | Option 2, “Standard reusable patterns,” was recommended in the planning discussion, but the user's final selection is not present in retrieved context. | Keep unconfirmed until original user selection is recovered. |
 
@@ -43,6 +44,6 @@
 
 ## Current traceability result
 
-- **16 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5 and D6 are newly formulated clarifications).
-- **13 of 29** remain unverified: 7–14, 17–20 and 26.
+- **17 of 29** decisions have a selected option and meaning recorded in available context (14 historically recovered; D5, D6 and D7 are newly formulated clarifications).
+- **12 of 29** remain unverified: 8–14, 17–20 and 26.
 - This is a traceability status, not a proposal to reopen the finalized planning questionnaire.
