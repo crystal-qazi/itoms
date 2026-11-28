@@ -170,6 +170,22 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
     assert quarantined["lifecycle_status"] == "QUARANTINED"
     with pytest.raises(documents.DocumentError, match="unavailable until a clean scan"):
         download_document(employee_id=employee_id, file_id=quarantined["file_id"])
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            "SELECT file_version_id FROM managed_file_versions WHERE file_id=%s",
+            (quarantined["file_id"],),
+        )
+        quarantined_version_id = int(cursor.fetchone()[0])
+    finally:
+        cursor.close()
+        connection.close()
+    with pytest.raises(documents.DocumentError, match="Only clean versions"):
+        documents.restore_document_version(
+            actor_employee_id=employee_id, file_id=quarantined["file_id"],
+            version_id=quarantined_version_id,
+        )
 
     monkeypatch.setattr(
         documents, "scan_with_trend_micro",
@@ -208,6 +224,21 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
     assert restored_content == b"%PDF-1.7 safe integration fixture"
     assert restored_name.endswith("-restored-v1.pdf")
     assert restored_mime == "application/pdf"
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """SELECT actor_employee_id,outcome FROM audit_events
+               WHERE event_key='DOCUMENT_VERSION_RESTORED'
+                 AND target_type='managed_file' AND target_id=%s
+               ORDER BY audit_id DESC LIMIT 1""",
+            (str(result["file_id"]),),
+        )
+        assert cursor.fetchone() == (employee_id, "SUCCESS")
+    finally:
+        cursor.close()
+        connection.close()
 
     connection = get_connection()
     cursor = connection.cursor()
