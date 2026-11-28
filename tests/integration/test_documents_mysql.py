@@ -264,3 +264,86 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
     )
     with pytest.raises(documents.DocumentError, match="not found"):
         documents.download_document(employee_id=employee_id, file_id=result["file_id"])
+
+
+
+def test_pending_delete_worker_retries_failed_filesystem_cleanup(document_fixture, monkeypatch):
+    from pathlib import Path
+    from itoms.db.connection import get_connection
+    from itoms.services import documents
+
+    employee_id = document_fixture["employee_id"]
+    uploaded = documents.upload_document(
+        actor_employee_id=employee_id, filename="retry-delete.pdf",
+        content=b"%PDF-1.7 first version", classification="INTERNAL",
+    )
+    documents.upload_document_version(
+        actor_employee_id=employee_id, file_id=uploaded["file_id"],
+        filename="retry-delete-v2.pdf", content=b"%PDF-1.7 second version",
+    )
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """INSERT INTO approval_requests
+               (request_type,resource_type,resource_id,requested_by,status,completed_at)
+               VALUES ('DOCUMENT_DELETE','managed_file',%s,%s,'APPROVED',UTC_TIMESTAMP())""",
+            (str(uploaded["file_id"]), employee_id),
+        )
+        approval_id = int(cursor.lastrowid)
+        connection.commit()
+    finally:
+        cursor.close()
+        connection.close()
+
+    original_unlink = Path.unlink
+    failure = {"raised": False}
+
+    def fail_once(path, *args, **kwargs):
+        if not failure["raised"]:
+            failure["raised"] = True
+            raise PermissionError("simulated filesystem lock")
+        return original_unlink(path, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", fail_once)
+        with pytest.raises(documents.DocumentError, match="PENDING_DELETE"):
+            documents.permanently_delete_document(
+                actor_employee_id=employee_id, file_id=uploaded["file_id"],
+                approval_request_id=approval_id,
+            )
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            "SELECT lifecycle_status FROM managed_files WHERE file_id=%s",
+            (uploaded["file_id"],),
+        )
+        assert cursor.fetchone() == ("PENDING_DELETE",)
+    finally:
+        cursor.close()
+        connection.close()
+
+    result = documents.retry_pending_document_deletions(batch_size=10)
+    assert result == {"completed": 1, "failed": 0, "skipped": 0}
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute("SELECT COUNT(*) FROM managed_files WHERE file_id=%s", (uploaded["file_id"],))
+        assert cursor.fetchone()[0] == 0
+        cursor.execute(
+            """SELECT actor_employee_id,outcome FROM audit_events
+               WHERE event_key='DOCUMENT_DELETE_RETRY_COMPLETED'
+                 AND target_type='managed_file' AND target_id=%s
+               ORDER BY audit_id DESC LIMIT 1""",
+            (str(uploaded["file_id"]),),
+        )
+        assert cursor.fetchone() == (None, "SUCCESS")
+    finally:
+        cursor.close()
+        connection.close()
+
+    assert list((Path(document_fixture["storage"]) / "files").iterdir()) == []
