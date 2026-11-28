@@ -182,6 +182,20 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
     assert versioned["version_number"] == 2
     latest_content, _, _ = download_document(employee_id=employee_id, file_id=result["file_id"])
     assert latest_content == b"%PDF-1.7 second version"
+    version_rows = documents.list_document_versions(employee_id=employee_id, file_id=result["file_id"])
+    original_version = next(item for item in version_rows if item["version_number"] == 1)
+    second_version = next(item for item in version_rows if item["version_number"] == 2)
+    assert original_version["can_download"] is True
+    original_content, _, _ = documents.download_document_version(
+        employee_id=employee_id, file_id=result["file_id"],
+        version_id=original_version["file_version_id"],
+    )
+    second_content, _, _ = documents.download_document_version(
+        employee_id=employee_id, file_id=result["file_id"],
+        version_id=second_version["file_version_id"],
+    )
+    assert original_content == b"%PDF-1.7 safe integration fixture"
+    assert second_content == b"%PDF-1.7 second version"
 
     connection = get_connection()
     cursor = connection.cursor()
@@ -234,7 +248,20 @@ def test_clean_document_is_downloadable_and_metadata_is_audited(document_fixture
         employee_id=recipient_id, file_id=result["file_id"]
     )
     assert shared_content == b"%PDF-1.7 second version"
+    shared_versions = documents.list_document_versions(employee_id=recipient_id, file_id=result["file_id"])
+    shared_original = next(item for item in shared_versions if item["version_number"] == 1)
+    assert shared_original["can_download"] is True
+    shared_original_content, _, _ = documents.download_document_version(
+        employee_id=recipient_id, file_id=result["file_id"],
+        version_id=shared_original["file_version_id"],
+    )
+    assert shared_original_content == b"%PDF-1.7 safe integration fixture"
     documents.revoke_document_share(actor_employee_id=employee_id, share_id=share_id)
+    with pytest.raises(documents.DocumentError, match="not found"):
+        documents.download_document_version(
+            employee_id=recipient_id, file_id=result["file_id"],
+            version_id=shared_original["file_version_id"],
+        )
     documents.revoke_document_share(actor_employee_id=employee_id, share_id=confidential_share_id)
     with pytest.raises(documents.DocumentError, match="not found"):
         documents.download_document(employee_id=recipient_id, file_id=result["file_id"])
