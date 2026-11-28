@@ -932,3 +932,94 @@ def permanently_delete_document(
     finally:
         cur.close()
         conn.close()
+
+
+def retry_pending_document_deletions(*, batch_size: int = 25) -> dict[str, int]:
+    """Retry bounded cleanup for documents already blocked in PENDING_DELETE.
+
+    The worker is system-driven: it never changes approval state or makes a
+    pending document available. A per-document row lock serializes concurrent
+    workers while filesystem cleanup and metadata removal are completed.
+    """
+    if type(batch_size) is not int or not 1 <= batch_size <= 100:
+        raise DocumentError("Document deletion retry batch size must be between 1 and 100.")
+
+    lookup = get_connection()
+    lookup_cur = lookup.cursor()
+    try:
+        lookup_cur.execute(
+            """SELECT file_id FROM managed_files
+               WHERE lifecycle_status='PENDING_DELETE'
+               ORDER BY file_id LIMIT %s""",
+            (batch_size,),
+        )
+        file_ids = [int(row[0]) for row in lookup_cur.fetchall()]
+    finally:
+        lookup_cur.close()
+        lookup.close()
+
+    completed = 0
+    failed = 0
+    skipped = 0
+    for file_id in file_ids:
+        conn = get_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute(
+                """SELECT storage_key FROM managed_files
+                   WHERE file_id=%s AND lifecycle_status='PENDING_DELETE'
+                   FOR UPDATE""",
+                (file_id,),
+            )
+            current = cur.fetchone()
+            if not current:
+                conn.rollback()
+                skipped += 1
+                continue
+
+            storage_keys = {current[0]}
+            cur.execute(
+                """SELECT storage_key FROM managed_file_versions
+                   WHERE file_id=%s ORDER BY file_version_id""",
+                (file_id,),
+            )
+            storage_keys.update(row[0] for row in cur.fetchall())
+
+            # Keep the row lock until cleanup and metadata deletion commit. If
+            # unlink fails, already-removed files are harmless on the next run.
+            for storage_key in storage_keys:
+                _safe_storage_path(storage_key).unlink(missing_ok=True)
+
+            cur.execute("DELETE FROM managed_file_shares WHERE file_id=%s", (file_id,))
+            cur.execute("DELETE FROM file_scan_events WHERE file_id=%s", (file_id,))
+            cur.execute("DELETE FROM managed_file_versions WHERE file_id=%s", (file_id,))
+            cur.execute("DELETE FROM managed_files WHERE file_id=%s", (file_id,))
+            cur.execute(
+                """INSERT INTO audit_events
+                   (actor_employee_id,event_key,target_type,target_id,outcome,details)
+                   VALUES (NULL,'DOCUMENT_DELETE_RETRY_COMPLETED','managed_file',%s,
+                           'SUCCESS',JSON_OBJECT('worker','pending_delete_retry'))""",
+                (str(file_id),),
+            )
+            conn.commit()
+            completed += 1
+        except (OSError, DocumentError) as exc:
+            # Preserve PENDING_DELETE and record only the exception class; never
+            # put storage paths or document content in the business audit log.
+            cur.execute(
+                """INSERT INTO audit_events
+                   (actor_employee_id,event_key,target_type,target_id,outcome,details)
+                   VALUES (NULL,'DOCUMENT_DELETE_RETRY_FAILED','managed_file',%s,
+                           'FAILURE',JSON_OBJECT('error_type',%s))""",
+                (str(file_id), type(exc).__name__),
+            )
+            conn.commit()
+            failed += 1
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            cur.close()
+            conn.close()
+
+    return {"completed": completed, "failed": failed, "skipped": skipped}
