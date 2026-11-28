@@ -1,7 +1,7 @@
 # ITOMS — Master Project Memory
 
 **Last synchronized:** 2026-11-28  
-**Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (code head `993831316e44aaa3aeeacaec8c05959c443dd465`, CI run `46150224980`). The approved-document PENDING_DELETE retry worker was added and squash-merged through PR #20 as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`; its PR-head CI run `46168493208` passed both required jobs. Post-merge and subsequent documentation CI checks are being refreshed.  
+**Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (code head `993831316e44aaa3aeeacaec8c05959c443dd465`, CI run `46150224980`). The approved-document PENDING_DELETE retry worker was merged through PR #20 as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`; historical version downloads were merged through PR #21 as `fbef1305648915ec3a69d5b9c45444e43fb6aab6`; and audited historical-version restoration was merged through PR #22 as `e6a0a8500d566903f763d05f77b053f5d755613c`. PR-head CI runs `46168493208`, `46169185019` and `46169672350` passed; post-merge run `46169789488` passed both required jobs.  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
 > This is the living project memory summary. Read [MEMORY_POLICY.md](./MEMORY_POLICY.md) before every ITOMS task. This file is updated after each task.
@@ -129,6 +129,7 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - [x] Review the branch-reconciliation question: no merge/cherry-pick is required or recommended. The `development` branch does not exist; do not create an integration branch or collapse the histories without an explicit reconciliation plan.
 - [x] Resolve the README migration-count discrepancy: 44 SQL migrations exist, numbered `001`–`044`; README corrected and merged.
 - [ ] Complete the remaining Service Request manual accessibility/browser QA, broad load/deadlock, worker operations, production configuration, deployment and backup/restore gates in `IMPLEMENTATION_REVIEW_2026-11-28.md`.
+- [x] Implement approved document deletion recovery, secure historical version downloads and audited historical-version restoration (PRs #20–#22); Section 8 folders/ACLs, categories, preview, advanced search, comments/@mentions, retention/Recycle Bin and approval-request UI remain open.
 - [ ] Verify local agent skill installation/configuration for OpenCode, Qoder and Hermes.
 - [ ] Generate and validate a distributable Full-Stack skill ZIP; source package is consolidated and repository-content checks passed on the feature branch.
 
@@ -433,3 +434,11 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Updated document security and production deployment runbooks. PR [#20](https://github.com/crystal-qazi/itoms/pull/20) was squash-merged into `feature/itoms-foundation` as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`.
 - GitHub Actions PR-head run [46168493208](https://github.com/crystal-qazi/itoms/actions/runs/46168493208) passed both `python-quality` and `mysql-migrations`, including the full pytest suite, dependency/security checks, all 44 MySQL 8.4 migrations twice, and the MySQL integration suite. Post-merge CI was still in progress at this memory update.
 - No production environment, scheduler, SMTP sender, document storage, Trend Micro ICAP service, or backup/restore target was configured. No deployment or production-data deletion was performed.
+
+
+### 2026-11-28 — Secure document version history and restoration
+- PR [#21](https://github.com/crystal-qazi/itoms/pull/21) implemented historical version downloads scoped to parent document and version ID, gated by CLEAN scan, ACTIVE parent, `document.download` or active DOWNLOAD share, and verified opaque storage path, size and SHA-256. It also fixed version-history listing for share-only readers. CI run `46169185019` passed both required jobs; merged to `feature/itoms-foundation` as `fbef1305648915ec3a69d5b9c45444e43fb6aab6`.
+- PR [#22](https://github.com/crystal-qazi/itoms/pull/22) implemented restore of a CLEAN historical version as a new current version, with permission checks, Trend Micro rescan, CSRF-protected UI and transactional `DOCUMENT_VERSION_RESTORED` audit. Share-only users and quarantined/non-clean versions are denied. CI run `46169672350` passed both required jobs; merged as `e6a0a8500d566903f763d05f77b053f5d755613c`.
+- Post-merge CI run [46169789488](https://github.com/crystal-qazi/itoms/actions/runs/46169789488) passed `python-quality` and `mysql-migrations`. All 44 migrations applied twice idempotently; no schema change was needed.
+- Document Management remains partially implemented against Blueprint Section 8. Folder/subfolder ACLs, categories, advanced search, preview, comments/replies/@mentions, retention/Recycle Bin and approval-request UI integration remain open.
+- No production deployment or production data access was performed.
