@@ -246,3 +246,17 @@ No production application or notification-worker code was changed in PRs #11–#
 - PR [#18](https://github.com/crystal-qazi/itoms/pull/18) was squash-merged into `feature/itoms-foundation` as `04ab4923c46fbc5fd995ff29e835f237757439dc`.
 - Documentation-only PR [#19](https://github.com/crystal-qazi/itoms/pull/19) synchronized `docs/architecture/NOTIFICATIONS.md` and `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md`; merged as `ca1216b61081877321fb925a5fb60b427ef3ce7a`.
 - This verifies a bounded eight-worker contention scenario. Sustained throughput, longer-duration workload, cross-service deadlock testing and production capacity targets remain open.
+
+
+## 12. Engineering phases A–D follow-up — 2026-11-28
+
+The later phase review is recorded in `feature/itoms-foundation:docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md`. The following corrects the earlier read-only review snapshot:
+
+- Repository targeting: `foundation/engineering-skills-baseline` is documentation-only. The actual application source is on `feature/itoms-foundation`.
+- Specialist packages: all 21 UI/UX, Full-Stack and Security skill entry-point/reference/template files are present on the implementation branch (UI/UX 8, Full-Stack 4, Security 9).
+- Service Request: the real Flask routes, service, templates, migrations 027/042/043, unit/API/MySQL tests and shared authorization/audit/notification integration exist. Core Blueprint Section 7.4 behavior is implemented.
+- CI: latest relevant code-test run [46126319001](https://github.com/crystal-qazi/itoms/actions/runs/46126319001) completed successfully with both `python-quality` and `mysql-migrations` jobs passing. The run includes compilation, full test suite, dependency/Bandit checks, MySQL 8.4 migrations applied twice and integration tests. The code commit was followed by a documentation-only merge to the implementation branch.
+- Historical Full-Stack traceability: 13/29 decisions are now confirmed in `FULLSTACK_DECISION_TRACEABILITY.md`; Decisions 4, 5–14, 17–20 and 26 remain unverified. Do not infer the missing selections.
+- Phase status: A is partially complete due to missing historical selections; B is complete at repository package level; C is complete for the implemented representative slice; D core implementation and automated CI are complete.
+- Still open: manual browser and WCAG 2.2 AA review, broader cross-service load/deadlock testing, notification worker supervision/backlog alerting, production configuration, deployment rehearsal and backup/restore drill. Dedicated aggregate Service Request dashboards remain a follow-up enhancement.
+- Branch separation remains intentional. Latest compare: implementation is 631 commits ahead and 66 behind `main`; no merge, cherry-pick or force-push was performed. Canonical memory remains on `main`, application work on `feature/itoms-foundation`.
