@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import click
+import mysql.connector
 from flask import Flask
 
 
@@ -40,6 +41,10 @@ def register_cli(app: Flask) -> None:
             result = seed_demo_data()
         except ValueError as exc:
             raise click.ClickException(str(exc)) from exc
+        except mysql.connector.Error:
+            raise click.ClickException(
+                "Demo seed aborted: database connection failed; no changes were made."
+            ) from None
         click.echo("Demo seed complete; every demo account remains DISABLED:")
         for key, value in result.items():
             click.echo(f"  {key}: {value}")
