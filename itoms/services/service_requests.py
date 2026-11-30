@@ -36,7 +36,7 @@ def _queue_request_notification(
            FROM system_notification_rules
            WHERE module_key='service_requests' AND event_key=%s AND is_enabled=TRUE
            ORDER BY rule_id""",
-        (event_key,),
+        (event_key.lower(),),
     )
     rules = cur.fetchall()
     recipients: dict[int, set[str]] = {}
