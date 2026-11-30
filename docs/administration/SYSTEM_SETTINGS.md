@@ -66,7 +66,7 @@ Approval policies are supported by the existing sequential approval workflows:
 - Module `changes`, request type `CHANGE`
 - Module `releases`, request type `RELEASE`
 
-Policies support enable/disable, minimum/maximum approver counts (1–10), and an optional active approver role. Both existing Change and Release approval submission services enforce the configured policy in their own transaction. The current engine is sequential-only. Self-approval is always prohibited and is forced false in the database; no second-Admin approval is imposed for System Settings changes.
+Policies support enable/disable, minimum/maximum approver counts (1–10), and an optional active approver role. Both existing Change and Release approval submission services enforce the configured policy in their own transaction. The current engine is sequential-only. Both Change and Release submission services enforce the configured policy inside their own transaction. Self-approval is always prohibited and is forced false in the database; no second-Admin approval is imposed for System Settings changes.
 
 When an enabled policy exists, `create_approval` enforces its approver count and, if configured, requires every approver to hold the active configured role. The policy row is read under lock in the same transaction as approval creation. With no enabled policy, the established approval behavior is unchanged.
 
