@@ -54,11 +54,12 @@ def create_approval(*, actor_employee_id: int, request_type: str, resource_type:
                 if approver_role_id:
                     marks = ",".join(["%s"] * len(approvers))
                     cur.execute(
-                        f"""SELECT employee_id FROM employee_role_assignments
-                            WHERE role_id=%s AND employee_id IN ({marks})
-                              AND is_active=TRUE
-                              AND (expires_at IS NULL OR expires_at>UTC_TIMESTAMP())
-                            ORDER BY employee_id""",
+                        f"""SELECT a.employee_id FROM employee_role_assignments a
+                            JOIN application_roles r ON r.role_id=a.role_id AND r.is_active=TRUE
+                            WHERE a.role_id=%s AND a.employee_id IN ({marks})
+                              AND a.is_active=TRUE
+                              AND (a.expires_at IS NULL OR a.expires_at>UTC_TIMESTAMP())
+                            ORDER BY a.employee_id""",
                         (approver_role_id, *approvers),
                     )
                     eligible = {int(row[0]) for row in cur.fetchall()}
