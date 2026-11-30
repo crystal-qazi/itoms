@@ -18,6 +18,16 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
+Windows Command Prompt:
+
+```cmd
+py -3.12 -m venv .venv
+.venv\Scripts\activate.bat
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+copy .env.example .env
+```
+
 Linux/macOS:
 
 ```bash
@@ -57,9 +67,24 @@ The bootstrap command prompts for the existing department ID and an operator-sup
 
 ## Run checks and the development server
 
+Run the test and compile checks:
+
 ```bash
 python -m compileall -q itoms
 pytest -q
+```
+
+Start the local development server from the repository root using the included Python entry point:
+
+```bash
+python run.py
+```
+
+Open the local URL printed by Flask (by default, http://127.0.0.1:5000).
+
+The equivalent Flask CLI command is:
+
+```bash
 flask --app itoms run
 ```
 
