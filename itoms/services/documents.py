@@ -21,6 +21,22 @@ class DocumentError(ValueError):
     """Invalid, unavailable or unauthorized document operation."""
 
 
+def _document_resource_context(*, owner_employee_id: int, file_id: int, department_id: int | None = None) -> ResourceContext:
+    """Build trusted document scope attributes from the uploader's employee record."""
+    if department_id is None:
+        conn = get_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("SELECT department_id FROM employees WHERE employee_id=%s AND is_active=TRUE", (owner_employee_id,))
+            row = cur.fetchone()
+            department_id = row[0] if row else None
+        finally:
+            cur.close()
+            conn.close()
+    return ResourceContext(owner_employee_id=owner_employee_id, department_id=department_id,
+                           resource_type="document", resource_id=str(file_id))
+
+
 MAX_FILE_BYTES = 10 * 1024 * 1024
 CLASSIFICATIONS = {"PUBLIC", "INTERNAL", "RESTRICTED", "CONFIDENTIAL"}
 
@@ -361,12 +377,13 @@ def list_documents(*, employee_id: int) -> list[dict]:
         cur.execute(
             """SELECT f.file_id,f.opaque_id,f.original_filename,f.detected_mime_type,
                       f.file_size_bytes,f.classification,f.scan_status,f.lifecycle_status,
-                      f.uploaded_by,f.folder_id,df.folder_name,f.created_at,
+                      f.uploaded_by,f.folder_id,df.folder_name,f.created_at,uploader.department_id,
                       EXISTS(SELECT 1 FROM managed_file_shares s
                              WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
                                AND s.permission='DOWNLOAD' AND s.revoked_at IS NULL
                                AND s.expires_at>UTC_TIMESTAMP()) AS shared_download
                FROM managed_files f
+               JOIN employees uploader ON uploader.employee_id=f.uploaded_by
                LEFT JOIN document_folders df ON df.folder_id=f.folder_id
                ORDER BY f.created_at DESC,f.file_id DESC LIMIT 500""",
             (employee_id,),
@@ -381,10 +398,7 @@ def list_documents(*, employee_id: int) -> list[dict]:
     }
     visible = []
     for row in rows:
-        context = ResourceContext(
-            owner_employee_id=row["uploaded_by"], resource_type="document",
-            resource_id=str(row["file_id"]),
-        )
+        context = _document_resource_context(owner_employee_id=row["uploaded_by"], file_id=row["file_id"], department_id=row["department_id"])
         folder_level = folder_access.get(row["folder_id"])
         folder_bound = row["folder_id"] is not None
         folder_read = folder_level in {"READ", "UPLOAD", "MANAGE"}
@@ -448,10 +462,7 @@ def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, st
         conn.close()
     if not row:
         raise DocumentError("Document was not found.")
-    context = ResourceContext(
-        owner_employee_id=row["uploaded_by"], resource_type="document",
-        resource_id=str(file_id),
-    )
+    context = _document_resource_context(owner_employee_id=row["uploaded_by"], file_id=file_id)
     folder_level = _folder_access_level_for_employee(employee_id, row["folder_id"])
     folder_bound = row["folder_id"] is not None
     if folder_bound:
@@ -496,10 +507,7 @@ def download_document_version(
         conn.close()
     if not row:
         raise DocumentError("Document version was not found.")
-    context = ResourceContext(
-        owner_employee_id=row["uploaded_by"], resource_type="document",
-        resource_id=str(file_id),
-    )
+    context = _document_resource_context(owner_employee_id=row["uploaded_by"], file_id=file_id)
     folder_level = _folder_access_level_for_employee(employee_id, row["folder_id"])
     folder_bound = row["folder_id"] is not None
     if folder_bound:
@@ -563,10 +571,7 @@ def _store_scanned_version(
         snapshot = cur.fetchone()
         if not snapshot:
             raise DocumentError("Document was not found.")
-        context = ResourceContext(
-            owner_employee_id=snapshot[0], resource_type="document",
-            resource_id=str(file_id),
-        )
+        context = _document_resource_context(owner_employee_id=snapshot[0], file_id=file_id)
         if not has_permission_in_transaction(
             cur, actor_employee_id, "document.version.manage", context,
             lock_employee_ids=[snapshot[0]],
@@ -673,10 +678,7 @@ def upload_document_version(
         conn.close()
     if not row:
         raise DocumentError("Document was not found.")
-    context = ResourceContext(
-        owner_employee_id=row["uploaded_by"], resource_type="document",
-        resource_id=str(file_id),
-    )
+    context = _document_resource_context(owner_employee_id=row["uploaded_by"], file_id=file_id)
     if not has_permission(actor_employee_id, "document.version.manage", context):
         raise DocumentError("Document was not found.")
     if row["lifecycle_status"] != "ACTIVE":
@@ -712,10 +714,7 @@ def restore_document_version(
         row = cur.fetchone()
         if not row:
             raise DocumentError("Document version was not found.")
-        context = ResourceContext(
-            owner_employee_id=row["uploaded_by"], resource_type="document",
-            resource_id=str(file_id),
-        )
+        context = _document_resource_context(owner_employee_id=row["uploaded_by"], file_id=file_id)
         if not has_permission(actor_employee_id, "document.version.manage", context):
             raise DocumentError("Document version was not found.")
         if row["lifecycle_status"] != "ACTIVE" or not _scan_status_permits_access(row["scan_status"]):
@@ -772,10 +771,7 @@ def create_document_share(
         file_row = cur.fetchone()
         if not file_row:
             raise DocumentError("Document was not found.")
-        context = ResourceContext(
-            owner_employee_id=file_row["uploaded_by"], resource_type="document",
-            resource_id=str(file_id),
-        )
+        context = _document_resource_context(owner_employee_id=file_row["uploaded_by"], file_id=file_id)
         if not has_permission_in_transaction(
             cur, actor_employee_id, "document.share", context,
             lock_employee_ids=[file_row["uploaded_by"], recipient_employee_id],
@@ -851,10 +847,7 @@ def revoke_document_share(*, actor_employee_id: int, share_id: int) -> None:
         snapshot = cur.fetchone()
         if not snapshot:
             raise DocumentError("Document share was not found.")
-        context = ResourceContext(
-            owner_employee_id=snapshot["uploaded_by"], resource_type="document",
-            resource_id=str(snapshot["file_id"]),
-        )
+        context = _document_resource_context(owner_employee_id=snapshot["uploaded_by"], file_id=snapshot["file_id"])
         if not has_permission_in_transaction(
             cur, actor_employee_id, "document.share", context,
             lock_employee_ids=[snapshot["uploaded_by"]],
@@ -931,10 +924,7 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
         owner = cur.fetchone()
         if not owner:
             raise DocumentError("Document was not found.")
-        context = ResourceContext(
-            owner_employee_id=owner["uploaded_by"], resource_type="document",
-            resource_id=str(file_id),
-        )
+        context = _document_resource_context(owner_employee_id=owner["uploaded_by"], file_id=file_id)
         shared_download = bool(owner["shared_download"])
         folder_level = _folder_access_level_for_employee(employee_id, owner["folder_id"])
         folder_bound = owner["folder_id"] is not None
@@ -980,10 +970,7 @@ def archive_document(*, actor_employee_id: int, file_id: int) -> None:
         snapshot = cur.fetchone()
         if not snapshot:
             raise DocumentError("Document was not found.")
-        context = ResourceContext(
-            owner_employee_id=snapshot["uploaded_by"], resource_type="document",
-            resource_id=str(file_id),
-        )
+        context = _document_resource_context(owner_employee_id=snapshot["uploaded_by"], file_id=file_id)
         if not has_permission_in_transaction(
             cur, actor_employee_id, "document.archive", context,
             lock_employee_ids=[snapshot["uploaded_by"]],
@@ -1041,10 +1028,7 @@ def permanently_delete_document(
         snapshot = cur.fetchone()
         if not snapshot:
             raise DocumentError("Document was not found.")
-        context = ResourceContext(
-            owner_employee_id=snapshot["uploaded_by"], resource_type="document",
-            resource_id=str(file_id),
-        )
+        context = _document_resource_context(owner_employee_id=snapshot["uploaded_by"], file_id=file_id)
         if not has_permission_in_transaction(
             cur, actor_employee_id, "document.delete", context,
             lock_employee_ids=[snapshot["uploaded_by"]],
