@@ -490,3 +490,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - The implementation agent cannot execute the user's Windows virtual environment or connect to the user's local MySQL instance. Full local verification, real development identity lookup, and manual enabled/disabled flow checks remain outstanding. The report explicitly marks completion as pending and includes the exact verification commands.
 - `docs/development/DATABASE_SETUP.md` was not present on the implementation branch at inspection time, so no file by that name was modified. No production data, secrets, credentials or administrator account were created/changed.
 - Security note: this temporary bypass must never be enabled on a shared, tunneled, LAN-bound, staging or production host and must be removed before production release.
+
+
+### 2026-11-30 — Repair run.py imports after local merge conflict
+
+- User reported that the latest pushed run.py on feature/itoms-foundation contained the dotenv-loading statements but had lost the imports for Path and load_dotenv, causing startup to fail with NameError.
+- Repaired run.py on feature/itoms-foundation: restored the local-development docstring, from pathlib import Path, from dotenv import load_dotenv, deterministic repository-root .env resolution, dotenv loading before importing itoms.create_app, and the development-only app.run(debug=True) entry point.
+- GitHub commit: f18f63fc4af34128f135b78db65459bff2f7fb94. The updated file was fetched back from GitHub and verified; its blob SHA is de8136df7a63e697dfba281b0b758381930bede9.
+- No other application files or database records were changed. No merge to main and no force-push were performed. The implementation remains on feature/itoms-foundation.
+- Verification limitation: GitHub file content was checked, but this environment did not execute the user's Windows virtual environment. User should pull the branch and run python -m py_compile run.py, then python run.py; successful application startup still depends on valid local .env secrets and MySQL connectivity.
