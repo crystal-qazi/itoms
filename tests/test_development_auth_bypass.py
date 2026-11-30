@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 
 import pytest
-from flask import Blueprint, abort, g, jsonify, request, session
+from flask import Blueprint, g, jsonify, session
 
 from itoms import create_app
 from itoms.config import Config
@@ -20,7 +20,6 @@ class TestConfig(Config):
 
 @pytest.fixture
 def app(monkeypatch):
-    import itoms as app_module
     import itoms.services.development_auth as development_auth
     import itoms.services.audit as audit
 
@@ -107,3 +106,19 @@ def test_configured_identity_is_required_when_bypass_is_enabled():
 
     with pytest.raises(RuntimeError, match="ITOMS_AUTH_BYPASS_EMPLOYEE_ID"):
         create_app(MissingIdentityConfig)
+
+
+
+def test_csrf_is_still_required_for_role_permission_write(app, monkeypatch):
+    import itoms.security.decorators as decorators
+    monkeypatch.setattr(decorators, "has_permission", lambda *args, **kwargs: False)
+    client = app.test_client()
+    missing = client.post("/admin/role-permissions/", data={})
+    assert missing.status_code == 400
+    with client.session_transaction() as flask_session:
+        flask_session["csrf_token"] = "known-test-token"
+    denied = client.post(
+        "/admin/role-permissions/",
+        data={"csrf_token": "known-test-token"},
+    )
+    assert denied.status_code == 403
