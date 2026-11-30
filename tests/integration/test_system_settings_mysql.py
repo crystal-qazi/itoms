@@ -402,3 +402,22 @@ def test_service_request_uses_admin_configured_workflow(settings_admin):
     finally:
         cur.close()
         conn.close()
+
+
+def test_change_approval_policy_enforces_approver_role_membership(settings_admin):
+    from itoms.services.approvals import ApprovalError, create_approval
+    from itoms.services.system_settings import save_approval_policy
+
+    actor = settings_admin["employee_id"]
+    save_approval_policy(
+        actor_employee_id=actor, module_key="changes", request_type="CHANGE",
+        policy_name="Role-restricted change approval", is_enabled=True,
+        min_approvers=1, max_approvers=1, sequential=True,
+        approver_role_id=settings_admin["role_id"],
+    )
+    with pytest.raises(ApprovalError, match="configured policy"):
+        create_approval(
+            actor_employee_id=actor, request_type="CHANGE",
+            resource_type="change", resource_id=settings_admin["suffix"],
+            approver_employee_ids=[settings_admin["approver_id"]],
+        )
