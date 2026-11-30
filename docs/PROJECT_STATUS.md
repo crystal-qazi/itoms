@@ -105,3 +105,12 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - The notification outbox UTC-default change and its three explicit UTC insert paths are present in the implementation branch. The user applied migration 045 locally to `itoms_dev` and verified the migration ledger and `information_schema` default as `UTC_TIMESTAMP()`. This is local schema evidence, not a fresh CI run.
 - The current document module was audited against Blueprint Section 8 and `docs/security/DOCUMENT_MANAGEMENT.md`. Existing capabilities include secure uploads/quarantine, version upload/download/restoration, recipient-specific expiring download shares, archive, approval-gated permanent deletion and the pending-delete retry worker. Remaining document scope includes folders/subfolders and shared folders, document categories, inline preview, advanced search, comments/replies/@mentions, configurable retention/scheduled archival, Recycle Bin/restore and approval-request UI integration.
 - No Document Management code change or new automated test was made in this review. Do not treat the remaining items as implemented. Browser/accessibility QA and local MySQL-backed regression execution still require the user's local environment or a CI run.
+
+
+## Document folders and inherited ACLs — implementation pending CI
+
+- Added migration 046 to introduce employee-owned nested document folders, folder ACLs (READ/UPLOAD/MANAGE), and an optional folder reference on managed documents.
+- Folder permissions inherit from ancestors. Folder owners have implicit MANAGE; root folder creation is permission-gated; folder-level grants/revocations are audited. Folder ACLs govern folder visibility, document metadata visibility, file downloads, historical-version downloads and uploads. Separate document permissions remain required for version management, archive, sharing and deletion.
+- Added folder creation and access-management UI, destination-folder selection on upload, and folder labels in the document list.
+- Added a MySQL integration regression for inherited ACLs, denial of unauthorized child-folder creation, folder-scoped uploads/downloads, and revocation. CI and local MySQL execution have not yet been observed; do not mark this tranche CI-verified until the run passes.
+- Remaining Document Management scope: inline preview, advanced search, comments/replies/@mentions, configurable retention/scheduled archival, Recycle Bin/restore and approval-request UI integration.
