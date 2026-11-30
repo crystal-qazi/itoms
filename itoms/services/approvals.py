@@ -30,7 +30,7 @@ def create_approval(*, actor_employee_id: int, request_type: str, resource_type:
             raise ApprovalError("Not authorized to create approvals.")
         # Apply an enabled System Settings policy to the supported approval
         # workflows. The policy is read and enforced in this same transaction.
-        module_key = {"CHANGE": "changes", "RELEASE": "releases"}.get(request_type.upper())
+        module_key = {"CHANGE": "changes"}.get(request_type.upper())
         if module_key:
             cur.execute(
                 """SELECT min_approvers,max_approvers,sequential,allow_self_approval,
