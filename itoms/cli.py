@@ -29,6 +29,21 @@ def register_cli(app: Flask) -> None:
 
 
 
+    @app.cli.command("seed-demo-data")
+    @click.option("--confirm", is_flag=True, help="Confirm synthetic local demo-data creation.")
+    def seed_demo_data_command(confirm: bool) -> None:
+        """Seed demo records in the local itoms_dev database only."""
+        if not confirm:
+            raise click.ClickException("Refusing to seed without --confirm.")
+        from itoms.services.demo_seed import seed_demo_data
+        try:
+            result = seed_demo_data()
+        except ValueError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo("Demo seed complete; every demo account remains DISABLED:")
+        for key, value in result.items():
+            click.echo(f"  {key}: {value}")
+
     @app.cli.command("incidents-process-sla-escalations")
     @click.option("--batch-size", default=200, type=click.IntRange(1, 1000))
     def incidents_process_sla_escalations(batch_size: int) -> None:
