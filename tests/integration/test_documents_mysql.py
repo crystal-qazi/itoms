@@ -121,16 +121,16 @@ def document_fixture(monkeypatch):
             "SELECT folder_id FROM document_folders WHERE owner_employee_id=%s",
             (employee_id,),
         )
-        folder_ids = [int(row[0]) for row in cursor.fetchall()]
-        if folder_ids:
-            folder_marks = ",".join(["%s"] * len(folder_ids))
+        folder_ids = sorted((int(row[0]) for row in cursor.fetchall()), reverse=True)
+        for folder_id in folder_ids:
             cursor.execute(
-                f"DELETE FROM document_folder_access WHERE folder_id IN ({folder_marks})",
-                tuple(folder_ids),
+                "DELETE FROM document_folder_access WHERE folder_id=%s",
+                (folder_id,),
             )
+            # Parent references are restrictive; remove leaves before ancestors.
             cursor.execute(
-                f"DELETE FROM document_folders WHERE folder_id IN ({folder_marks})",
-                tuple(folder_ids),
+                "DELETE FROM document_folders WHERE folder_id=%s",
+                (folder_id,),
             )
         cursor.execute(
             f"DELETE FROM audit_events WHERE actor_employee_id IN ({employee_marks})",
@@ -142,6 +142,11 @@ def document_fixture(monkeypatch):
         cursor.execute("DELETE FROM role_permissions WHERE role_id=%s", (role_id,))
         cursor.execute("DELETE FROM application_roles WHERE role_id=%s", (role_id,))
         cursor.execute("DELETE FROM employees WHERE employee_id=%s", (employee_id,))
+        # The fixture owns this department and all employees created within it.
+        cursor.execute(
+            "DELETE FROM employees WHERE department_id=%s AND employee_code LIKE 'DOC-%'",
+            (department_id,),
+        )
         cursor.execute("DELETE FROM departments WHERE department_id=%s", (department_id,))
         cleanup.commit()
     except Exception:
