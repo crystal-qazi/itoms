@@ -442,3 +442,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Post-merge CI run [46169789488](https://github.com/crystal-qazi/itoms/actions/runs/46169789488) passed `python-quality` and `mysql-migrations`. All 44 migrations applied twice idempotently; no schema change was needed.
 - Document Management remains partially implemented against Blueprint Section 8. Folder/subfolder ACLs, categories, advanced search, preview, comments/replies/@mentions, retention/Recycle Bin and approval-request UI integration remain open.
 - No production deployment or production data access was performed.
+
+
+### 2026-11-30 — Add standard Python startup entry point
+- User requested a conventional `python run.py` startup command for local Windows development.
+- Added repository-root `run.py` on `feature/itoms-foundation`. It imports the existing `itoms.create_app` factory, creates `app`, and runs Flask only when executed as the main program. No application factory, configuration, database, or production WSGI behavior was changed.
+- Updated `docs/development/SETUP.md` on the implementation branch to document `python run.py` as the simple local startup command and retain `flask --app itoms run` as the equivalent CLI alternative.
+- Commits: `61bbf22aaade958c7fc81875dddfce027630e181` (entry point) and `e101dc1f470a5a5d958588997d50a512ca014975` (setup guide).
+- Verification performed: fetched both committed files back from GitHub and confirmed their contents. The full test suite and local Windows startup have not yet been run in this environment; the user will verify locally after pulling the implementation branch.
+- Branch policy: changes remain on `feature/itoms-foundation`; canonical project memory remains on `main`. No merge or force-push was performed because the branches have intentionally divergent histories.
