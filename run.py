@@ -1,6 +1,6 @@
 """Local development entry point for ITOMS.
 
-Loads repository-root .env settings before importing the application
+Loads the repository-root .env settings before importing application
 configuration, then starts the Flask development server.
 
 Run from the repository root with:
@@ -8,11 +8,16 @@ Run from the repository root with:
     python run.py
 """
 
+from pathlib import Path
+
 from dotenv import load_dotenv
 
-# Load local development settings before importing itoms.config, because
-# Config reads its environment-backed values when the module is imported.
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+ENV_FILE = BASE_DIR / ".env"
+
+# Config reads environment-backed settings at import time, so load the
+# exact repository-root .env file before importing the application factory.
+load_dotenv(dotenv_path=ENV_FILE, override=True)
 
 from itoms import create_app  # noqa: E402
 
@@ -20,4 +25,4 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    app.run()
+    app.run(debug=True)
