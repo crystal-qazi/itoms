@@ -1,6 +1,7 @@
 # ITOMS — Master Project Memory
 
 **Last synchronized:** 2026-11-30  
+**Latest status audit:** [STATUS_AUDIT_2026-11-30.md](./STATUS_AUDIT_2026-11-30.md) — repository branches, open PRs/issues, implementation progress and remaining release gates reviewed.  
 **Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (code head `993831316e44aaa3aeeacaec8c05959c443dd465`, CI run `46150224980`). The approved-document PENDING_DELETE retry worker was merged through PR #20 as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`; historical version downloads were merged through PR #21 as `fbef1305648915ec3a69d5b9c45444e43fb6aab6`; and audited historical-version restoration was merged through PR #22 as `e6a0a8500d566903f763d05f77b053f5d755613c`. PR-head CI runs `46168493208`, `46169185019` and `46169672350` passed; post-merge run `46169789488` passed both required jobs.  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
