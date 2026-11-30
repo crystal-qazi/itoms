@@ -5,10 +5,25 @@ import os
 from cryptography.fernet import Fernet
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    value = os.getenv(name)
+    if value is None:
+        return default
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off", ""}:
+        return False
+    raise RuntimeError(f"{name} must be a boolean value.")
+
+
 class Config:
     SECRET_KEY = os.getenv("ITOMS_SECRET_KEY")
     DEBUG = False
     TESTING = False
+    ENVIRONMENT = os.getenv("ITOMS_ENVIRONMENT", "unspecified").strip().lower()
+    AUTH_BYPASS = _env_bool("ITOMS_AUTH_BYPASS", False)
+    AUTH_BYPASS_EMPLOYEE_ID = int(os.getenv("ITOMS_AUTH_BYPASS_EMPLOYEE_ID", "0"))
     DB_HOST = os.getenv("ITOMS_DB_HOST", "127.0.0.1")
     DB_PORT = int(os.getenv("ITOMS_DB_PORT", "3306"))
     DB_NAME = os.getenv("ITOMS_DB_NAME", "itoms_dev")
@@ -21,9 +36,9 @@ class Config:
     GRAFANA_SERVICE_EMPLOYEE_ID = int(os.getenv("ITOMS_GRAFANA_SERVICE_EMPLOYEE_ID", "0"))
     DOCUMENT_STORAGE_ROOT = os.getenv("ITOMS_DOCUMENT_STORAGE_ROOT")
     TREND_MICRO_ICAP_HOST = os.getenv("ITOMS_TREND_MICRO_ICAP_HOST")
-    TREND_MICRO_ICAP_PORT = int(os.getenv("ITOMS_TREND_MICRO_ICAP_PORT", "1344"))
-    TREND_MICRO_ICAP_SERVICE = os.getenv("ITOMS_TREND_MICRO_ICAP_SERVICE", "avscan")
-    TREND_MICRO_ICAP_TIMEOUT = float(os.getenv("ITOMS_TREND_MICRO_ICAP_TIMEOUT", "15"))
+    TREND_MICRO_ICAP_PORT = int(os.getenv("ITOMS_TREND_MICAP_PORT", "1344"))
+    TREND_MICRO_ICAP_SERVICE = os.getenv("ITOMS_TREND_MICAP_SERVICE", "avscan")
+    TREND_MICRO_ICAP_TIMEOUT = float(os.getenv("ITOMS_TREND_MICAP_TIMEOUT", "15"))
     SMTP_HOST = os.getenv("ITOMS_SMTP_HOST")
     SMTP_PORT = int(os.getenv("ITOMS_SMTP_PORT", "587"))
     SMTP_USERNAME = os.getenv("ITOMS_SMTP_USERNAME")
@@ -38,6 +53,16 @@ class Config:
     def validate(cls, config: dict) -> None:
         if not config.get("SECRET_KEY") and not config.get("TESTING"):
             raise RuntimeError("ITOMS_SECRET_KEY must be configured.")
+        if config.get("AUTH_BYPASS", False):
+            if str(config.get("ENVIRONMENT", "")).strip().lower() != "development":
+                raise RuntimeError(
+                    "ITOMS_AUTH_BYPASS may only be enabled when ITOMS_ENVIRONMENT=development."
+                )
+            employee_id = config.get("AUTH_BYPASS_EMPLOYEE_ID", 0)
+            if not isinstance(employee_id, int) or isinstance(employee_id, bool) or employee_id <= 0:
+                raise RuntimeError(
+                    "ITOMS_AUTH_BYPASS_EMPLOYEE_ID must be a positive existing employee ID."
+                )
         if not config.get("TESTING"):
             key = config.get("TOTP_ENCRYPTION_KEY")
             if not key:
