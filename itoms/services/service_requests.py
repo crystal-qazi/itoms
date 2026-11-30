@@ -1050,8 +1050,8 @@ def transition_request(
                    completed_at=CASE WHEN %s=1 THEN UTC_TIMESTAMP() ELSE completed_at END,
                    cancelled_at=CASE WHEN %s='CANCELLED' THEN UTC_TIMESTAMP() ELSE cancelled_at END
                WHERE request_id=%s""",
-            (new_status, next_pending_reason, int(is_final_status), notes or None,
-             int(is_final_status), new_status, request_id),
+            (new_status, next_pending_reason, int(is_final_status and new_status != "CANCELLED"), notes or None,
+             int(is_final_status and new_status != "CANCELLED"), new_status, request_id),
         )
         cur.execute(
             """INSERT INTO service_request_activity
