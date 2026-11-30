@@ -21,20 +21,30 @@ class DocumentError(ValueError):
     """Invalid, unavailable or unauthorized document operation."""
 
 
-def _document_resource_context(*, owner_employee_id: int, file_id: int, department_id: int | None = None) -> ResourceContext:
+def _document_resource_context(
+    *, owner_employee_id: int, file_id: int, department_id: int | None = None,
+) -> ResourceContext:
     """Build trusted document scope attributes from the uploader's employee record."""
     if department_id is None:
         conn = get_connection()
         cur = conn.cursor()
         try:
-            cur.execute("SELECT department_id FROM employees WHERE employee_id=%s AND is_active=TRUE", (owner_employee_id,))
+            cur.execute(
+                """SELECT department_id FROM employees
+                   WHERE employee_id=%s AND is_active=TRUE""",
+                (owner_employee_id,),
+            )
             row = cur.fetchone()
             department_id = row[0] if row else None
         finally:
             cur.close()
             conn.close()
-    return ResourceContext(owner_employee_id=owner_employee_id, department_id=department_id,
-                           resource_type="document", resource_id=str(file_id))
+    return ResourceContext(
+        owner_employee_id=owner_employee_id,
+        department_id=department_id,
+        resource_type="document",
+        resource_id=str(file_id),
+    )
 
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
@@ -398,7 +408,11 @@ def list_documents(*, employee_id: int) -> list[dict]:
     }
     visible = []
     for row in rows:
-        context = _document_resource_context(owner_employee_id=row["uploaded_by"], file_id=row["file_id"], department_id=row["department_id"])
+        context = _document_resource_context(
+            owner_employee_id=row["uploaded_by"],
+            file_id=row["file_id"],
+            department_id=row["department_id"],
+        )
         folder_level = folder_access.get(row["folder_id"])
         folder_bound = row["folder_id"] is not None
         folder_read = folder_level in {"READ", "UPLOAD", "MANAGE"}
