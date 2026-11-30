@@ -62,7 +62,10 @@ def test_module_update_is_transactional_and_audited(monkeypatch):
     sql = [statement for statement, _ in connection.fake_cursor.statements]
     assert changed is True
     assert any("UPDATE system_modules" in statement for statement in sql)
-    assert any("SYSTEM_MODULE_UPDATED" in statement for statement in sql)
+    assert any(
+        params and len(params) > 1 and params[1] == "SYSTEM_MODULE_UPDATED"
+        for statement, params in connection.fake_cursor.statements
+    )
     assert connection.committed and not connection.rolled_back
 
 
