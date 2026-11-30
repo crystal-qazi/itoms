@@ -111,7 +111,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         if current_app.testing or not getattr(g, "employee_id", None):
             return
         module_by_blueprint = {
-            "incidents": "incidents", "grafana": "incidents",
+            "incidents": "incidents", "grafana": "incidents", "sla_admin": "incidents",
             "service_requests": "service_requests", "problems": "problems",
             "engineering_tasks": "engineering_tasks", "service_inventory": "service_inventory",
             "projects": "projects", "assets": "assets", "operations": "operations",
