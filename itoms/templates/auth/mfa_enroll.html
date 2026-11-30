@@ -1,0 +1,64 @@
+{% extends "auth/base.html" %}
+{% block title %}Set up multi-factor authentication · ITOMS{% endblock %}
+{% block content %}
+<div class="auth-heading">
+  <p class="auth-eyebrow">ACCOUNT SECURITY · MULTI-FACTOR AUTHENTICATION</p>
+  <h1 id="auth-title">Set up your authenticator</h1>
+  {% if pending %}
+    <p class="auth-description">Your authenticator setup has started. Add ITOMS to your authenticator app, then verify a current code to finish enabling MFA.</p>
+  {% else %}
+    <p class="auth-description">Protect your ITOMS account with a time-based code from an authenticator app.</p>
+  {% endif %}
+</div>
+{% if pending %}
+  <div class="mfa-steps">
+    <div class="mfa-step">
+      <span class="mfa-step-number">1</span>
+      <div>
+        <h2>Open your authenticator app</h2>
+        <p>Choose the option to add an account manually, or scan a QR code if your organization provides one.</p>
+      </div>
+    </div>
+    <div class="mfa-step">
+      <span class="mfa-step-number">2</span>
+      <div class="mfa-step-content">
+        <h2>Enter this setup key</h2>
+        <p class="mfa-help">Keep this key private. Anyone with it could generate codes for your account.</p>
+        <code class="mfa-secret">{{ pending[0] }}</code>
+        <details class="mfa-uri-details">
+          <summary>Show manual setup URI</summary>
+          <code class="mfa-uri">{{ pending[1] }}</code>
+        </details>
+      </div>
+    </div>
+    <div class="mfa-step">
+      <span class="mfa-step-number">3</span>
+      <div>
+        <h2>Verify your authenticator</h2>
+        <p>Enter the current six-digit code shown in your app.</p>
+        <form method="post" class="auth-form mfa-verify-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="action" value="confirm">
+          <label class="form-label" for="mfa-code">6-digit verification code</label>
+          <input class="form-control auth-input mfa-code-input" id="mfa-code" name="code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" aria-describedby="mfa-code-help" required autofocus>
+          <div class="form-text" id="mfa-code-help">Codes refresh automatically in your authenticator app.</div>
+          <button class="btn btn-primary auth-submit w-100 mt-3" type="submit">Verify and enable MFA <span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="mfa-intro-panel">
+    <span class="mfa-intro-icon" aria-hidden="true">✓</span>
+    <div>
+      <h2>Authenticator app required</h2>
+      <p>Use an app that supports time-based one-time passwords (TOTP). You will confirm a code before MFA is enabled.</p>
+    </div>
+  </div>
+  <form method="post" class="auth-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="start">
+    <button class="btn btn-primary auth-submit w-100" type="submit">Start authenticator setup <span aria-hidden="true">→</span></button>
+  </form>
+{% endif %}
+{% endblock %}
