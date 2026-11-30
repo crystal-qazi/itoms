@@ -32,3 +32,29 @@
 @media(prefers-reduced-motion:no-preference){.auth-card{animation:auth-enter .35s ease-out both}@keyframes auth-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}
 @media(prefers-reduced-motion:reduce){.auth-card{animation:none}}
 @media(prefers-contrast:more){.auth-input{border-color:#64748b}.auth-description,.auth-form .form-text{color:#46566a}}
+
+/* Multi-factor enrollment and recovery-code states */
+.mfa-steps{display:flex;flex-direction:column;gap:23px}
+.mfa-step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:12px;align-items:start}
+.mfa-step-number{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#eaf1f8;color:#285987;font-size:12px;font-weight:800}
+.mfa-step h2,.mfa-intro-panel h2{font-size:13px;font-weight:750;color:#263b52;margin:2px 0 6px}
+.mfa-step p,.mfa-intro-panel p{font-size:11px;line-height:1.6;color:#718096;margin:0 0 10px}
+.mfa-step-content{min-width:0}
+.mfa-help{margin-bottom:9px!important}
+.mfa-secret{display:block;padding:13px 14px;border:1px dashed #b8cadd;border-radius:9px;background:#f4f8fc;color:#173d68;font-size:15px;font-weight:800;letter-spacing:.12em;text-align:center;overflow-wrap:anywhere}
+.mfa-uri-details{margin-top:9px;font-size:11px;color:#60758b}
+.mfa-uri-details summary{cursor:pointer;font-weight:650}
+.mfa-uri{display:block;margin-top:8px;padding:10px;border-radius:7px;background:#f4f6f9;color:#41566e;font-size:10px;overflow-wrap:anywhere;white-space:normal}
+.mfa-verify-form{margin-top:12px}
+.mfa-code-input{max-width:220px;font-size:18px;letter-spacing:.3em;font-weight:750;text-align:center}
+.mfa-intro-panel{display:flex;gap:13px;align-items:flex-start;padding:16px;margin:0 0 24px;border:1px solid #dce7f1;border-radius:10px;background:#f6f9fc}
+.mfa-intro-icon{display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border-radius:50%;background:#e4eff8;color:#285987;font-weight:800}
+.mfa-intro-panel h2{margin-top:1px}
+.mfa-intro-panel p{margin-bottom:0}
+.mfa-recovery-warning{display:flex;gap:10px;padding:13px;border:1px solid #f0d9a9;border-radius:9px;background:#fff9ed;margin-bottom:18px}
+.mfa-warning-icon{display:grid;place-items:center;flex:0 0 21px;width:21px;height:21px;border-radius:50%;background:#f6e4bd;color:#79500e;font-size:12px;font-weight:800}
+.mfa-recovery-warning p{margin:0;color:#74551f;font-size:11px;line-height:1.6}
+.mfa-recovery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:15px}
+.mfa-recovery-code{display:block;padding:10px 8px;border:1px solid #dce5ef;border-radius:7px;background:#f8fafc;color:#243d58;font-size:12px;font-weight:750;letter-spacing:.08em;text-align:center}
+.mfa-recovery-guidance{font-size:11px;line-height:1.6;color:#718096;margin:0 0 20px}
+@media(max-width:420px){.mfa-recovery-grid{grid-template-columns:1fr}.mfa-secret{font-size:13px}}
