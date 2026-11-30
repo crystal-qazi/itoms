@@ -110,8 +110,8 @@ def test_configured_identity_is_required_when_bypass_is_enabled():
 
 
 def test_csrf_is_still_required_for_role_permission_write(app, monkeypatch):
-    import itoms.security.decorators as decorators
-    monkeypatch.setattr(decorators, "has_permission", lambda *args, **kwargs: False)
+    import itoms.web.role_permissions as role_permissions
+    monkeypatch.setattr(role_permissions, "has_permission", lambda *args, **kwargs: False)
     client = app.test_client()
     missing = client.post("/admin/role-permissions/", data={})
     assert missing.status_code == 400
