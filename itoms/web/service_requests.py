@@ -11,7 +11,7 @@ from itoms.services.service_requests import (
     create_request, get_request_detail, list_categories, list_category_admin,
     list_priority_admin, list_priorities, list_requests, list_comments,
     set_category_active, transition_request, update_priority,
-    list_assignable_teams, list_assignable_members,
+    list_assignable_teams, list_assignable_members, list_request_status_options,
 )
 
 service_requests_bp = Blueprint("service_requests", __name__, url_prefix="/service-requests")
