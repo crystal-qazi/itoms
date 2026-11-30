@@ -635,3 +635,15 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Hatchable visibility remains personal/private. Its platform sign-in wall blocks ordinary visitors. Public visibility is a deliberate human console action and was not approved. Because the canonical Blueprint requires private hospital intranet/no direct public exposure, keep this separate deployment on synthetic data pending an explicit security decision.
 - Detailed evidence and pending scope: [HATCHABLE_IMPLEMENTATION_2026-12-01.md](./HATCHABLE_IMPLEMENTATION_2026-12-01.md).
 - Canonical Flask/MySQL production architecture and existing implementation branch were not changed by this Hatchable work.
+
+
+## 2026-12-01 — Hatchable debug fixes deployed (v6)
+
+- User requested fixing the Hatchable ITOMS debug findings. Published v6 at https://itoms-hatchable.hatchable.site (17 files, 8 API functions).
+- Fixed module-specific read permissions and scoped work-item visibility; internal-note checks now use active roles and shared permission logic.
+- Normal directory, invitation and settings endpoints now authorize ITOMS employee roles/permissions rather than Hatchable project-owner status. Added one-time owner-only initial-admin invitation endpoint and conditional single-row bootstrap claim to prevent concurrent first-admin promotion.
+- Added pending invite metadata so normal ITOMS admins can assign a role/team when inviting staff; provisioning applies the selected membership and role at first sign-in.
+- Frontend module navigation is permission-filtered; search works with Enter/button; directory, invitation and module-toggle views replace the former admin placeholder.
+- Verification: dry-run has zero hard errors; health 200; anonymous /api/me and bootstrap invitation return 401; malformed bootstrap email returns 400 without creating an invite; uninvited synthetic app user is denied with 403; migrations/tables exist and bootstrap state remains unclaimed. Only logged 500 is the historical v2 invited_users.id error; no new errors in the last-hour log query.
+- Real email-code browser login, first-admin claim and second-user isolation have **not** yet been verified. Project stays personal/private; do not make it public because of the private-intranet architecture requirement. Full role editor and most domain modules remain pending.
+- Detailed findings: [HATCHABLE_IMPLEMENTATION_2026-12-01.md](./HATCHABLE_IMPLEMENTATION_2026-12-01.md).
