@@ -60,7 +60,7 @@ Service Requests now consumes its configured workflow and notification rules. Th
 - [x] Module availability affects navigation and mapped route access.
 - [x] Service Request runtime consumes configured statuses/transitions.
 - [x] Service Request events consume configured notification rules.
-- [x] Change approval creation enforces enabled configured policies.
+- [x] Change and Release approval submissions enforce enabled configured policies.
 - [x] Unauthorized access/mutation is denied by server-side authorization.
 - [x] Mutations are CSRF-protected and audit writes are transactional.
 - [x] CI passes on the final feature-branch head (run [46472557635](https://github.com/crystal-qazi/itoms/actions/runs/46472557635)).
