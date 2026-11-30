@@ -39,6 +39,13 @@ def _redirect(section: str = ""):
     return redirect(target + (f"#{section}" if section else ""))
 
 
+def _form_bool(field: str) -> bool:
+    value = request.form.get(field)
+    if value not in {"0", "1"}:
+        raise SystemSettingsError(f"Invalid {field} value.")
+    return value == "1"
+
+
 def _mutate(section: str, operation, success_message: str):
     if not _valid_csrf():
         return "Invalid request token", 400
@@ -67,12 +74,12 @@ def index():
 @system_settings_bp.post("/modules/<module_key>/enabled")
 @login_required
 def module_enabled(module_key: str):
-    enabled = request.form.get("is_enabled") == "1"
-    return _mutate(
-        "modules",
-        lambda: update_module(actor_employee_id=g.employee_id, module_key=module_key, is_enabled=enabled),
-        "Module configuration updated.",
-    )
+    def operation():
+        update_module(
+            actor_employee_id=g.employee_id, module_key=module_key,
+            is_enabled=_form_bool("is_enabled"),
+        )
+    return _mutate("modules", operation, "Module configuration updated.")
 
 
 @system_settings_bp.post("/categories")
@@ -93,10 +100,12 @@ def category_create():
 @system_settings_bp.post("/categories/<int:category_id>/active")
 @login_required
 def category_active(category_id: int):
-    active = request.form.get("is_active") == "1"
     return _mutate(
         "categories",
-        lambda: set_category_active(actor_employee_id=g.employee_id, category_id=category_id, is_active=active),
+        lambda: set_category_active(
+            actor_employee_id=g.employee_id, category_id=category_id,
+            is_active=_form_bool("is_active"),
+        ),
         "Category status updated.",
     )
 
@@ -120,10 +129,12 @@ def workflow_create():
 @system_settings_bp.post("/workflows/<int:workflow_id>/enabled")
 @login_required
 def workflow_enabled(workflow_id: int):
-    enabled = request.form.get("is_enabled") == "1"
     return _mutate(
         "workflows",
-        lambda: set_workflow_enabled(actor_employee_id=g.employee_id, workflow_id=workflow_id, is_enabled=enabled),
+        lambda: set_workflow_enabled(
+            actor_employee_id=g.employee_id, workflow_id=workflow_id,
+            is_enabled=_form_bool("is_enabled"),
+        ),
         "Workflow status updated.",
     )
 
@@ -147,10 +158,12 @@ def workflow_status_create():
 @system_settings_bp.post("/workflow-statuses/<int:status_id>/active")
 @login_required
 def workflow_status_active(status_id: int):
-    active = request.form.get("is_active") == "1"
     return _mutate(
         "workflows",
-        lambda: set_workflow_status_active(actor_employee_id=g.employee_id, status_id=status_id, is_active=active),
+        lambda: set_workflow_status_active(
+            actor_employee_id=g.employee_id, status_id=status_id,
+            is_active=_form_bool("is_active"),
+        ),
         "Workflow status updated.",
     )
 
@@ -172,10 +185,12 @@ def workflow_transition_create():
 @system_settings_bp.post("/workflow-transitions/<int:transition_id>/active")
 @login_required
 def workflow_transition_active(transition_id: int):
-    active = request.form.get("is_active") == "1"
     return _mutate(
         "workflows",
-        lambda: set_transition_active(actor_employee_id=g.employee_id, transition_id=transition_id, is_active=active),
+        lambda: set_transition_active(
+            actor_employee_id=g.employee_id, transition_id=transition_id,
+            is_active=_form_bool("is_active"),
+        ),
         "Workflow transition updated.",
     )
 
@@ -199,10 +214,12 @@ def notification_rule_create():
 @system_settings_bp.post("/notification-rules/<int:rule_id>/enabled")
 @login_required
 def notification_rule_enabled(rule_id: int):
-    enabled = request.form.get("is_enabled") == "1"
     return _mutate(
         "notifications",
-        lambda: set_notification_rule_enabled(actor_employee_id=g.employee_id, rule_id=rule_id, is_enabled=enabled),
+        lambda: set_notification_rule_enabled(
+            actor_employee_id=g.employee_id, rule_id=rule_id,
+            is_enabled=_form_bool("is_enabled"),
+        ),
         "Notification rule updated.",
     )
 
