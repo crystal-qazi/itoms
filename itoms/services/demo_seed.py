@@ -21,7 +21,7 @@ def seed_demo_data():
         if cur.fetchone()[0] != "itoms_dev":
             raise ValueError("Connected schema is not itoms_dev.")
         cur.execute("SELECT COUNT(*) FROM schema_migrations")
-        if int(cur.fetchone()[0]) < 44:
+        if int(cur.fetchone()[0]) < 45:
             raise ValueError("Apply all migrations before demo seeding.")
 
         departments = ("DEMO - IT Operations", "DEMO - Human Resources",

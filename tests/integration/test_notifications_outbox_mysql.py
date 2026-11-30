@@ -245,6 +245,240 @@ def test_eight_concurrent_outbox_claimers_receive_disjoint_batches(
         cursor.close()
         connection.close()
 
+def test_outbox_default_available_at_is_utc_under_non_utc_session(notification_fixture):
+    """The schema default must produce UTC availability even in a +05:00 session."""
+    from itoms.db.connection import get_connection
+
+    employee_id = notification_fixture["employee_id"]
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute("SET @@session.time_zone='+05:00'")
+        cursor.execute(
+            """INSERT INTO notifications (recipient_employee_id,notification_type,title,body)
+               VALUES (%s,'TZ_DEFAULT_TEST','tz default','body')""",
+            (employee_id,),
+        )
+        notification_id = int(cursor.lastrowid)
+        cursor.execute(
+            "INSERT INTO notification_outbox (notification_id,channel) VALUES (%s,'IN_APP')",
+            (notification_id,),
+        )
+        cursor.execute(
+            """SELECT available_at, UTC_TIMESTAMP(),
+                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW())
+               FROM notification_outbox WHERE notification_id=%s""",
+            (notification_id,),
+        )
+        # On a non-UTC server the old DEFAULT CURRENT_TIMESTAMP stored a value
+        # hours away from UTC_TIMESTAMP(); the default must land on UTC instead.
+        available_at, utc_now, _session_offset = cursor.fetchone()
+        assert abs((available_at - utc_now).total_seconds()) <= 2
+        connection.commit()
+    finally:
+        cursor.close()
+        connection.close()
+
+
+def test_future_retry_timestamps_stay_not_due_until_their_utc_time(
+    notification_fixture,
+):
+    """A failed delivery's retry must wait its full UTC delay and then claim."""
+    from itoms.db.connection import get_connection
+    from itoms.services.notifications import (
+        claim_outbox_batch, complete_outbox_item, create_notification,
+    )
+
+    employee_id = notification_fixture["employee_id"]
+    notification_id = create_notification(
+        actor_employee_id=employee_id, recipient_employee_id=employee_id,
+        notification_type="TZ_RETRY_TEST", title="Retry delay test",
+        body="Retry must stay unavailable until its scheduled UTC time.",
+        channels=("IN_APP",),
+    )
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """SELECT outbox_id FROM notification_outbox
+               WHERE notification_id=%s AND channel='IN_APP'""",
+            (notification_id,),
+        )
+        outbox_id = int(cursor.fetchone()[0])
+    finally:
+        cursor.close()
+        connection.close()
+
+    claimed = claim_outbox_batch(batch_size=100)
+    assert outbox_id in {int(row["outbox_id"]) for row in claimed}
+    complete_outbox_item(outbox_id=outbox_id, success=False, error="simulated")
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """SELECT delivery_status,
+                TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), available_at)
+               FROM notification_outbox WHERE outbox_id=%s""",
+            (outbox_id,),
+        )
+        status, seconds_until_due = cursor.fetchone()
+        assert status == "PENDING"
+        assert 20 <= seconds_until_due <= 40  # attempt 1 backoff is 30 seconds
+    finally:
+        cursor.close()
+        connection.close()
+
+    assert outbox_id not in {
+        int(row["outbox_id"]) for row in claim_outbox_batch(batch_size=100)
+    }
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            "UPDATE notification_outbox SET available_at=UTC_TIMESTAMP() WHERE outbox_id=%s",
+            (outbox_id,),
+        )
+        connection.commit()
+    finally:
+        cursor.close()
+        connection.close()
+
+    cursor_connection = get_connection()
+    cursor = cursor_connection.cursor()
+    try:
+        cursor.execute("SET @@session.time_zone='+05:00'")
+        cursor.execute(
+            """SELECT outbox_id FROM notification_outbox
+               WHERE delivery_status='PENDING' AND channel='IN_APP'
+                 AND available_at<=UTC_TIMESTAMP() FOR UPDATE SKIP LOCKED""",
+        )
+        assert outbox_id in {int(row[0]) for row in cursor.fetchall()}
+    finally:
+        cursor_connection.rollback()
+        cursor.close()
+        cursor_connection.close()
+
+
+def test_due_classification_is_identical_under_utc_and_non_utc_sessions(
+    notification_fixture,
+):
+    """Switching session timezone must not change which rows are due."""
+    from itoms.db.connection import get_connection
+
+    employee_id = notification_fixture["employee_id"]
+    connection = get_connection()
+    cursor = connection.cursor()
+    created = []
+    try:
+        for label, delta in (("past", -600), ("future", 3600)):
+            cursor.execute(
+                """INSERT INTO notifications
+                   (recipient_employee_id,notification_type,title,body)
+                   VALUES (%s,'TZ_DUE_TEST',%s,'body')""",
+                (employee_id, f"due {label}"),
+            )
+            notification_id = int(cursor.lastrowid)
+            cursor.execute(
+                """INSERT INTO notification_outbox
+                   (notification_id,channel,available_at)
+                   VALUES (%s,'IN_APP',DATE_ADD(UTC_TIMESTAMP(),INTERVAL %s SECOND))""",
+                (notification_id, delta),
+            )
+            created.append(int(cursor.lastrowid))
+        connection.commit()
+
+        due_results = {}
+        for zone in ("+00:00", "+05:00"):
+            probe = get_connection()
+            probe_cursor = probe.cursor()
+            try:
+                probe_cursor.execute("SET @@session.time_zone=%s", (zone,))
+                probe_cursor.execute(
+                    """SELECT outbox_id FROM notification_outbox
+                       WHERE outbox_id IN (%s,%s)
+                         AND delivery_status='PENDING' AND channel='IN_APP'
+                         AND available_at<=UTC_TIMESTAMP()""",
+                    tuple(created),
+                )
+                due_results[zone] = sorted(int(row[0]) for row in probe_cursor.fetchall())
+            finally:
+                probe_cursor.close()
+                probe.close()
+        assert due_results["+00:00"] == due_results["+05:00"] == [created[0]]
+    finally:
+        placeholders = ",".join(["%s"] * len(created))
+        if created:
+            cursor.execute(
+                f"DELETE FROM notification_outbox WHERE outbox_id IN ({placeholders})",
+                tuple(created),
+            )
+        cursor.execute(
+            "DELETE FROM notifications WHERE notification_type='TZ_DUE_TEST' AND recipient_employee_id=%s",
+            (employee_id,),
+        )
+        connection.commit()
+        cursor.close()
+        connection.close()
+
+
+def test_utc_default_migration_is_repeatable_and_preserves_stored_values(notification_fixture):
+    """Re-applying the ALTER changes only the default; existing rows are intact."""
+    from pathlib import Path
+
+    from itoms.db.connection import get_connection
+
+    statement = (
+        Path(__file__).resolve().parents[2]
+        / "itoms" / "db" / "migrations" / "versions"
+        / "045_notification_outbox_utc_default.sql"
+    ).read_text(encoding="utf-8").split(";", 1)[0].strip()
+    employee_id = notification_fixture["employee_id"]
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """INSERT INTO notifications
+               (recipient_employee_id,notification_type,title,body)
+               VALUES (%s,'TZ_MIGRATION_TEST','preservation','body')""",
+            (employee_id,),
+        )
+        notification_id = int(cursor.lastrowid)
+        cursor.execute(
+            """INSERT INTO notification_outbox
+               (notification_id,channel,available_at)
+               VALUES (%s,'IN_APP',DATE_ADD(UTC_TIMESTAMP(),INTERVAL 3600 SECOND))""",
+            (notification_id,),
+        )
+        outbox_id = int(cursor.lastrowid)
+        connection.commit()
+        cursor.execute(
+            "SELECT available_at FROM notification_outbox WHERE outbox_id=%s",
+            (outbox_id,),
+        )
+        scheduled_before = cursor.fetchone()[0]
+        cursor.execute(statement)
+        cursor.execute(
+            "SELECT available_at FROM notification_outbox WHERE outbox_id=%s",
+            (outbox_id,),
+        )
+        assert cursor.fetchone()[0] == scheduled_before
+        connection.commit()
+        cursor.execute(
+            "DELETE FROM notification_outbox WHERE outbox_id=%s", (outbox_id,),
+        )
+        cursor.execute(
+            "DELETE FROM notifications WHERE notification_id=%s", (notification_id,),
+        )
+        connection.commit()
+        cursor.execute("SHOW CREATE TABLE notification_outbox")
+        assert "utc_timestamp()" in str(cursor.fetchone()[1]).lower()
+    finally:
+        cursor.close()
+        connection.close()
+
+
 def test_concurrent_stale_outbox_recovery_processes_each_claim_once(
     notification_fixture, monkeypatch,
 ):

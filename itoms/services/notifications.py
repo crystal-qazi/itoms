@@ -60,7 +60,8 @@ def create_notification(*, actor_employee_id: int, recipient_employee_id: int,
         notification_id=int(cur.lastrowid)
         for channel in normalized_channels:
             cur.execute(
-                "INSERT INTO notification_outbox (notification_id,channel) VALUES (%s,%s)",
+                """INSERT INTO notification_outbox
+                   (notification_id,channel,available_at) VALUES (%s,%s,UTC_TIMESTAMP())""",
                 (notification_id, channel),
             )
         cur.execute("INSERT INTO audit_events (actor_employee_id,event_key,target_type,target_id,outcome) VALUES (%s,'NOTIFICATION_CREATED','notification',%s,'SUCCESS')", (actor_employee_id,str(notification_id)))

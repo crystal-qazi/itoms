@@ -2,6 +2,14 @@
 
 The notification service creates in-app inbox records and outbox entries in one transaction. Inbox queries are scoped to the recipient employee and mark-read updates are owner-only.
 
+## UTC timestamp convention
+
+Every `notification_outbox` timestamp that participates in scheduling comparisons (`available_at`, `locked_at`, `sent_at`) is written with MySQL `UTC_TIMESTAMP()`, which is invariant under the session and server time zone. Claim, retry-backoff and stale-recovery queries compare these columns against `UTC_TIMESTAMP()` only.
+
+Historical defect: `available_at` relied on the column default `CURRENT_TIMESTAMP`, which follows the MySQL session time zone. On non-UTC servers (e.g. UTC+5) newly queued rows carried local-time values while workers compared against UTC, making them "not due" for hours. Migration `045_notification_outbox_utc_default.sql` changes the default to the expression `(UTC_TIMESTAMP())` and the application now supplies `available_at=UTC_TIMESTAMP()` explicitly at every insert (`notifications.create_notification`, the Service Request and SLA-escalation queue helpers). The ALTER changes only the default; queued, pending and scheduled-retry rows keep their stored values, and bounded retry rescheduling (`DATE_ADD(UTC_TIMESTAMP(), INTERVAL …)`) is unchanged.
+
+Limitation for historical rows: records inserted before this fix by the old default may contain local-time `available_at` values; these rows simply become claimable a time-zone offset later than intended and are not rewritten, because mixed UTC/local history cannot be distinguished reliably.
+
 The in-app and email outbox workers claim only their own channel using MySQL 8 `FOR UPDATE SKIP LOCKED`. Email is opt-in per notification: callers must explicitly request the EMAIL channel, and the recipient must have a valid address. Email delivery uses plain-text messages over STARTTLS or implicit TLS; credentials come only from environment configuration. If SMTP is not configured, email rows remain queued and are not claimed. Delivery failures use the shared bounded retry/dead-letter policy.
 
 Abandoned PROCESSING claims can be recovered after a configurable stale interval. Attempts are bounded and exhausted rows move to DEAD. Dead-letter replay requires the explicit `notifications.outbox.replay` permission and writes an audit event. CLI commands are available for processing in-app rows, recovering stale claims and replaying one dead-lettered item.
@@ -11,6 +19,7 @@ SMTP configuration and a dedicated CLI worker are implemented. The worker sends 
 ## Concurrency and operational verification
 
 - MySQL integration coverage verifies two concurrent outbox workers can claim ten due IN_APP rows in separate batches of five using `FOR UPDATE SKIP LOCKED`. The test asserts the claimed ID sets are disjoint and all ten rows transition to PROCESSING.
+- Timezone regression coverage (`tests/integration/test_notifications_outbox_mysql.py`) runs against real MySQL: the column default must land on UTC under a `+05:00` session, retry backoff must stay unavailable until its UTC time and then claim identically under UTC and `+05:00` sessions, due-classification must not change when a session switches time zones, and re-applying the 045 default migration must leave stored scheduled values untouched.
 - GitHub Actions run [46124841345](https://github.com/crystal-qazi/itoms/actions/runs/46124841345) passed both `python-quality` and `mysql-migrations`; PR [#13](https://github.com/crystal-qazi/itoms/pull/13) was squash-merged as `b8d4123f5a484df669982fe171713b652f85da14`.
 - This verifies concurrent claim isolation, not sustained throughput, worker crash recovery under production load, or alert delivery. Stale-claim alerting, backlog thresholds, worker supervision and on-call ownership remain deployment/operations gates.
 

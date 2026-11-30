@@ -63,7 +63,7 @@ From the repository root (activated venv):
 flask --app itoms db-migrate
 ```
 
-- 44 versioned SQL files in `itoms/db/migrations/versions/` are applied in filename order under a MySQL advisory lock (`itoms_schema_migrations`).
+- 45 versioned SQL files in `itoms/db/migrations/versions/` are applied in filename order under a MySQL advisory lock (`itoms_schema_migrations`).
 - State is tracked in the `schema_migrations` table with SHA-256 checksums; edited-but-applied migrations are refused.
 - Migrations are idempotent at the runner level: re-running prints `Database is up to date.`
 - Migrations 015–043 double as **system-data seeders**: they insert the permission catalogue, SLA escalation policies (035), document file-type allowlist (037), and service-request priorities (043). There is no separate seed command, and none is needed.
@@ -96,7 +96,7 @@ flask --app itoms bootstrap-admin
 .venv\Scripts\python -c "import os; from dotenv import load_dotenv; load_dotenv(); import mysql.connector; c=mysql.connector.connect(host=os.environ['ITOMS_DB_HOST'],port=int(os.environ.get('ITOMS_DB_PORT','3306')),user=os.environ['ITOMS_DB_USER'],password=os.environ['ITOMS_DB_PASSWORD'],database=os.environ['ITOMS_DB_NAME']); cur=c.cursor(); cur.execute('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=%s',(os.environ['ITOMS_DB_NAME'],)); print('tables:',cur.fetchone()[0]); cur.execute('SELECT COUNT(*) FROM schema_migrations'); print('migrations:',cur.fetchone()[0]); cur.execute('SELECT COUNT(*) FROM permissions'); print('permissions:',cur.fetchone()[0]); c.close()"
 ```
 
-Expected after full init: all module tables present, `migrations: 44`, permission catalogue non-zero, exactly one administrator account.
+Expected after full init: all module tables present, `migrations: 45`, permission catalogue non-zero, exactly one administrator account.
 
 Functional checks:
 
@@ -135,7 +135,7 @@ Laragon alternative: use the Laragon MySQL backup menu, or run the same `mysqldu
 
 ## 10. Optional local demo data
 
-The repository includes an explicit, opt-in starter-data command for an individual developer's local `itoms_dev` database. Do not run it against shared, staging, or production environments. The command refuses to run unless `ITOMS_ENVIRONMENT=development`, `ITOMS_DB_NAME=itoms_dev`, the configured MySQL host is loopback-only, the live connection confirms the selected schema is `itoms_dev`, and all 44 migrations are applied.
+The repository includes an explicit, opt-in starter-data command for an individual developer's local `itoms_dev` database. Do not run it against shared, staging, or production environments. The command refuses to run unless `ITOMS_ENVIRONMENT=development`, `ITOMS_DB_NAME=itoms_dev`, the configured MySQL host is loopback-only, the live connection confirms the selected schema is `itoms_dev`, and all 45 migrations are applied.
 
 From the repository root in Windows CMD:
 

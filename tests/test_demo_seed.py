@@ -106,7 +106,7 @@ def test_refuses_non_loopback_host(monkeypatch, host):
 def test_accepts_loopback_aliases(monkeypatch):
     for host in ("127.0.0.1", "LOCALHOST", "::1"):
         cursor = FakeCursor({"SELECT DATABASE()": [("itoms_dev",)],
-                             "FROM schema_migrations": [(44,)],
+                             "FROM schema_migrations": [(45,)],
                              "SELECT permission_id FROM permissions": (1,)})
         app, _ = make_app(monkeypatch, cursor=cursor, DB_HOST=host)
         with app.app_context():
@@ -136,7 +136,7 @@ def test_refuses_missing_migrations(monkeypatch):
 def test_refuses_non_disabled_demo_account_and_rolls_back(monkeypatch):
     cursor = FakeCursor({
         "SELECT DATABASE()": [("itoms_dev",)],
-        "FROM schema_migrations": [(44,)],
+        "FROM schema_migrations": [(45,)],
         "FROM departments": [(11,), (12,), (13,), (14,)],
         "FROM teams": [(21,), (22,), (23,), (24,), (25,), (26,), (27,), (28,)],
         "FROM employees": [(301,)],
@@ -157,7 +157,7 @@ def test_full_seed_inserts_expected_dataset(monkeypatch):
     cursor = FakeCursor()
     cursor.answers = {
         "SELECT DATABASE()": [("itoms_dev",)],
-        "FROM schema_migrations": [(44,)],
+        "FROM schema_migrations": [(45,)],
         "SELECT permission_id FROM permissions": [],
     }
 
@@ -170,7 +170,7 @@ def test_full_seed_inserts_expected_dataset(monkeypatch):
         elif "SELECT DATABASE()" in sql:
             cursor._result = ("itoms_dev",)
         elif "FROM schema_migrations" in sql:
-            cursor._result = (44,)
+            cursor._result = (45,)
         elif "SELECT permission_id" in sql:
             cursor._result = (next(permission_ids),)
         else:
@@ -224,7 +224,7 @@ def test_second_run_creates_no_duplicates(monkeypatch):
         if "SELECT DATABASE()" in sql:
             cursor._result = ("itoms_dev",)
         elif "FROM schema_migrations" in sql:
-            cursor._result = (44,)
+            cursor._result = (45,)
         elif "SELECT permission_id" in sql:
             cursor._result = (501,)
         elif any(table in sql for table in lookup_order):

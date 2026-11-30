@@ -45,7 +45,8 @@ def _queue_request_notification(
     )
     notification_id = int(cur.lastrowid)
     cur.execute(
-        "INSERT INTO notification_outbox (notification_id,channel) VALUES (%s,'IN_APP')",
+        """INSERT INTO notification_outbox
+           (notification_id,channel,available_at) VALUES (%s,'IN_APP',UTC_TIMESTAMP())""",
         (notification_id,),
     )
 
