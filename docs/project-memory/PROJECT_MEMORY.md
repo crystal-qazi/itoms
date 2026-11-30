@@ -579,3 +579,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Feature-branch implementation commit: `456ddc0cf104a8a2e425819ad660834b9e85e15f`; feature-branch status documentation commit: `072204c04a8711f512f344d0edfcc3c40222d5d4`.
 - **Verification:** Code was inspected after the edit for exact markup replacement; automated tests and browser refresh have not been run in this task. Local browser confirmation remains pending.
 - No application code was merged to `main`.
+
+
+## Authentication form styling — 2026-11-30
+
+- The login and forced/ordinary password-change pages previously used standalone HTML strings and therefore did not load the application's Bootstrap styles or shared UI design system.
+- On `feature/itoms-foundation`, authentication rendering now uses reusable Jinja templates under `itoms/templates/auth/` and a dedicated `itoms/static/css/auth.css` stylesheet. The pages use the local Bootstrap assets and shared application CSS, with responsive branded layout, accessible form labels/focus states, flash-message feedback and password guidance.
+- The forced first-login password rotation is labelled **Set your password**; ordinary password updates are labelled **Change your password**. Existing CSRF protection, credentials, OTP, autocomplete hints, password minimum and authentication behavior are preserved.
+- Added `tests/test_auth_pages.py` for rendered login and forced-password-set pages. Automated tests and browser visual checks remain unverified as of this update.
+- Implementation branch commits include `94ad46993f56ad5b76e517ec4de784c961eaae5b` (route rendering), `bf525c51d7c2a276390b6226a691f95aecc769fb`, `dae2b06104635964d4aad1a0f3e5decc8477bf8a`, `2d1775ef0d22e7d1b1907385b4c6f19b5c7159dc`, `78339667d56117db507f6e417725c12bea7e39f3`, `f5d61e846ede3a401d7166d45235fca3c0ac922e` and status update `573266c72fc0b11d5fafc7ae0dd732061069d52e`. No application code was merged into `main`.
