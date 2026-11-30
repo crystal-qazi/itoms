@@ -123,3 +123,11 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Development authentication bypass remains explicitly opt-in and disabled by default (`ITOMS_AUTH_BYPASS=false` or unset). A local `.env` that sets it to `true` still bypasses sign-in; restart the Flask process after changing it.
 - Regression tests were added for anonymous root-to-login routing and the explicitly enabled development-bypass root behavior.
 - Code changes are on `feature/itoms-foundation`; automated CI and local execution have not yet been verified in this task.
+
+
+## Change-password browser autocomplete hints — 2026-11-30
+
+- Added `autocomplete="current-password"` to the current-password input and `autocomplete="new-password"` to the new-password input in the change-password form (`itoms/web/auth.py`). This gives browsers and password managers the correct semantic hints and resolves the reported missing-autocomplete warnings.
+- No password policy, validation, authentication, or credential-handling behavior was changed.
+- Implementation commit: `456ddc0cf104a8a2e425819ad660834b9e85e15f` on `feature/itoms-foundation`.
+- Automated/browser verification has not been run in this task; verify by refreshing the change-password page and inspecting the two rendered input attributes.
