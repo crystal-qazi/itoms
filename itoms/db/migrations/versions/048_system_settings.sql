@@ -146,3 +146,9 @@ CREATE TABLE IF NOT EXISTS system_approval_policies (
     CONSTRAINT fk_system_approval_creator FOREIGN KEY (created_by) REFERENCES employees(employee_id),
     CONSTRAINT fk_system_approval_updater FOREIGN KEY (updated_by) REFERENCES employees(employee_id)
 );
+
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.role_id,p.permission_id FROM application_roles r
+JOIN permissions p ON p.permission_key='system.settings.manage'
+WHERE r.role_name='Initial System Administrator' AND r.is_system_role=TRUE
+ON DUPLICATE KEY UPDATE permission_id=VALUES(permission_id);
