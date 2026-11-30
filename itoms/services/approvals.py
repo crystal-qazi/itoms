@@ -38,7 +38,7 @@ def create_approval(*, actor_employee_id: int, request_type: str, resource_type:
                    FROM system_approval_policies
                    WHERE module_key=%s AND request_type=%s AND is_enabled=TRUE
                    FOR UPDATE""",
-                (module_key, request_type.upper()),
+                (module_key, request_type.lower()),
             )
             policy = cur.fetchone()
             if policy:
