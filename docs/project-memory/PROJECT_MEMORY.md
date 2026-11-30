@@ -588,3 +588,13 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - The forced first-login password rotation is labelled **Set your password**; ordinary password updates are labelled **Change your password**. Existing CSRF protection, credentials, OTP, autocomplete hints, password minimum and authentication behavior are preserved.
 - Added `tests/test_auth_pages.py` for rendered login and forced-password-set pages. Automated tests and browser visual checks remain unverified as of this update.
 - Implementation branch commits include `94ad46993f56ad5b76e517ec4de784c961eaae5b` (route rendering), `bf525c51d7c2a276390b6226a691f95aecc769fb`, `dae2b06104635964d4aad1a0f3e5decc8477bf8a`, `2d1775ef0d22e7d1b1907385b4c6f19b5c7159dc`, `78339667d56117db507f6e417725c12bea7e39f3`, `f5d61e846ede3a401d7166d45235fca3c0ac922e` and status update `573266c72fc0b11d5fafc7ae0dd732061069d52e`. No application code was merged into `main`.
+
+
+## MFA enrollment and recovery page styling — 2026-11-30
+
+- User reported that `/auth/mfa/enroll` still had no CSS. Inspection found both MFA enrollment and the post-confirmation recovery-code page were inline HTML strings and did not extend the shared authentication template.
+- On `feature/itoms-foundation`, replaced both inline renderings with `itoms/templates/auth/mfa_enroll.html` and `itoms/templates/auth/mfa_recovery_codes.html`, extending `auth/base.html` and reusing local Bootstrap, application and authentication stylesheets.
+- Added responsive styles for TOTP setup steps, the manual secret/provisioning URI, six-digit verification field, and recovery-code grid. Recovery codes are clearly described as single-use and shown only on the completion response. No QR-code feature or new MFA behavior was introduced.
+- Existing CSRF validation, start/confirm actions, TOTP service behavior and recovery-code generation are preserved. Removed unused `render_template_string` import.
+- Added regression tests for initial enrollment, pending TOTP verification and recovery-code rendering in `tests/test_auth_pages.py`.
+- Feature-branch commits: `c4744c8a292c62d6511a438e04314e529e37e4e7` (route rendering), `b5ca97edda2b62b6c52b83fb771cf12564a1637d` (enrollment template), `a554e46187c33e5c5949894f769daccca6224c86` (recovery template), `dfde1f58e1cb2100d4d94a8b338231bc22ab7682` (MFA CSS), `ab23ddb903b1b255600f600bb1ce664334522184` (tests), and `57211e76b2182f4d77a906c5e0dc3ac9ad07db15` (feature status record). Automated tests/CI and browser visual verification remain unverified at the time of this memory update. No application code was merged to `main`.
