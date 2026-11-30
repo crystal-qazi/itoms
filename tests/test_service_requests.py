@@ -45,7 +45,7 @@ def test_invalid_transition_name_is_rejected_before_database(monkeypatch):
     )
     with pytest.raises(service_requests.ServiceRequestError, match="Invalid service request status"):
         service_requests.transition_request(
-            actor_employee_id=1, request_id=7, new_status="APPROVED",
+            actor_employee_id=1, request_id=7, new_status="NOT A VALID STATE",
             resolution_notes="Not a supported state",
         )
 
