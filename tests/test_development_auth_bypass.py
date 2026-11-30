@@ -129,3 +129,21 @@ def test_mfa_and_password_change_routes_are_skipped_without_redirect_loops(app, 
     response = app.test_client().get(endpoint)
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/auth/home")
+
+
+def test_application_root_redirects_anonymous_visitors_to_login(monkeypatch):
+    class LoginConfig(Config):
+        TESTING = True
+        SECRET_KEY = "test-only-key"
+        AUTH_BYPASS = False
+
+    application = create_app(LoginConfig)
+    response = application.test_client().get("/")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/auth/login")
+
+
+def test_application_root_keeps_bypassed_development_identity_on_dashboard(app):
+    response = app.test_client().get("/")
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/auth/home")
