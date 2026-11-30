@@ -451,3 +451,11 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Commits: `61bbf22aaade958c7fc81875dddfce027630e181` (entry point) and `e101dc1f470a5a5d958588997d50a512ca014975` (setup guide).
 - Verification performed: fetched both committed files back from GitHub and confirmed their contents. The full test suite and local Windows startup have not yet been run in this environment; the user will verify locally after pulling the implementation branch.
 - Branch policy: changes remain on `feature/itoms-foundation`; canonical project memory remains on `main`. No merge or force-push was performed because the branches have intentionally divergent histories.
+
+
+### 2026-11-30 — Fix local Python startup environment loading
+- User ran `python run.py` and the app factory stopped at `ITOMS_SECRET_KEY must be configured`, despite a repository-root `.env` file being present.
+- Root cause confirmed from source: `itoms.config.Config` reads `ITOMS_*` values from `os.environ` at import time; the initial `run.py` did not load `.env`. The project already declares `python-dotenv` in `requirements.txt`.
+- Updated `run.py` to call `dotenv.load_dotenv()` before importing `itoms.create_app`; updated local setup documentation accordingly.
+- Implementation branch commit: `9fe796c408ef9851ba20bf4225d35cbbc23c2004`. Documentation follow-up commit recorded on the same branch.
+- This resolves automatic dotenv loading for `python run.py`; successful startup still depends on the user's `.env` containing a real generated `ITOMS_SECRET_KEY` and valid Fernet `ITOMS_TOTP_ENCRYPTION_KEY`, plus working MySQL configuration. Local runtime/tests have not been executed from this environment.
