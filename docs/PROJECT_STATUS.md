@@ -115,3 +115,11 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Added a MySQL integration regression for inherited ACLs, denial of unauthorized child-folder creation, folder-scoped uploads/downloads, and revocation. GitHub Actions run [46402012997](https://github.com/crystal-qazi/itoms/actions/runs/46402012997) passed Python quality/security checks, the full unit suite (221 passed, 74 skipped), all 46 MySQL 8.4 migrations applied twice idempotently, and the MySQL integration suite (74 passed). The PR was merged into `feature/itoms-foundation` as `b8c9a62ec84e1f86c0469b48906dbf9299b580ca`; post-merge CI run [46402226584](https://github.com/crystal-qazi/itoms/actions/runs/46402226584) also passed both required jobs.
 - Root-folder creation is controlled by the dynamic `document.folder.create` permission; an Administrator must assign it to the intended role before employees can create root folders. Folder owners and MANAGE grantees can create descendants and administer ACLs.
 - Current ACL target is an individual active employee. Team, department, role, software/service-based folder grants, folder move/reparent/delete, inline preview, advanced search, comments/replies/@mentions, configurable retention/scheduled archival, Recycle Bin/restore and approval-request UI integration remain future scope.
+
+
+## Authentication entry-point activation — 2026-11-30
+
+- **In progress:** The application root route (`/`) now redirects anonymous visitors to `/auth/login` and routes an already authenticated session to `/auth/home`.
+- Development authentication bypass remains explicitly opt-in and disabled by default (`ITOMS_AUTH_BYPASS=false` or unset). A local `.env` that sets it to `true` still bypasses sign-in; restart the Flask process after changing it.
+- Regression tests were added for anonymous root-to-login routing and the explicitly enabled development-bypass root behavior.
+- Code changes are on `feature/itoms-foundation`; automated CI and local execution have not yet been verified in this task.
