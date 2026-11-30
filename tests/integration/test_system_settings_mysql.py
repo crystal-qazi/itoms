@@ -1,0 +1,229 @@
+"""MySQL integration coverage for System Settings configuration and audit."""
+from __future__ import annotations
+
+import os
+import uuid
+
+import pytest
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("ITOMS_RUN_MYSQL_INTEGRATION") != "1",
+    reason="requires the dedicated MySQL integration database",
+)
+
+
+@pytest.fixture()
+def settings_admin(mysql_app):
+    from itoms.db.connection import get_connection
+
+    suffix = uuid.uuid4().hex[:10]
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("INSERT INTO departments (department_name) VALUES (%s)", (f"Settings {suffix}",))
+        department_id = int(cur.lastrowid)
+        cur.execute(
+            "INSERT INTO employees (employee_code,full_name,department_id) VALUES (%s,%s,%s)",
+            (f"SET-{suffix}", f"Settings Admin {suffix}", department_id),
+        )
+        employee_id = int(cur.lastrowid)
+        cur.execute(
+            "INSERT INTO application_roles (role_name,description) VALUES (%s,%s)",
+            (f"Settings Admin {suffix}", "Temporary System Settings integration role"),
+        )
+        role_id = int(cur.lastrowid)
+        cur.execute("SELECT permission_id FROM permissions WHERE permission_key=%s",
+                    ("system.settings.manage",))
+        permission = cur.fetchone()
+        assert permission, "System Settings migration must register its permission"
+        cur.execute("INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
+                    (role_id, int(permission[0])))
+        cur.execute(
+            """INSERT INTO employee_role_assignments
+               (employee_id,role_id,scope_type,scope_reference,is_active)
+               VALUES (%s,%s,'DEPARTMENT',%s,TRUE)""",
+            (employee_id, role_id, str(department_id)),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+    data = {"suffix": suffix, "department_id": department_id,
+            "employee_id": employee_id, "role_id": role_id}
+    yield data
+
+    cleanup = get_connection()
+    cursor = cleanup.cursor()
+    try:
+        cursor.execute("SELECT category_id FROM system_categories WHERE created_by=%s", (employee_id,))
+        category_ids = [int(row[0]) for row in cursor.fetchall()]
+        if category_ids:
+            marks = ",".join(["%s"] * len(category_ids))
+            cursor.execute(f"DELETE FROM system_categories WHERE category_id IN ({marks})", tuple(category_ids))
+        cursor.execute("DELETE FROM system_workflow_transitions WHERE created_by=%s", (employee_id,))
+        cursor.execute(
+            "SELECT workflow_id FROM system_workflows WHERE created_by=%s", (employee_id,)
+        )
+        workflow_ids = [int(row[0]) for row in cursor.fetchall()]
+        if workflow_ids:
+            marks = ",".join(["%s"] * len(workflow_ids))
+            cursor.execute(f"DELETE FROM system_workflow_statuses WHERE workflow_id IN ({marks})", tuple(workflow_ids))
+            cursor.execute(f"DELETE FROM system_workflows WHERE workflow_id IN ({marks})", tuple(workflow_ids))
+        cursor.execute("DELETE FROM system_notification_rules WHERE created_by=%s", (employee_id,))
+        cursor.execute("DELETE FROM system_approval_policies WHERE created_by=%s", (employee_id,))
+        cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (employee_id,))
+        cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (employee_id,))
+        cursor.execute("DELETE FROM role_permissions WHERE role_id=%s", (role_id,))
+        cursor.execute("DELETE FROM application_roles WHERE role_id=%s", (role_id,))
+        cursor.execute("DELETE FROM employees WHERE employee_id=%s", (employee_id,))
+        cursor.execute("DELETE FROM departments WHERE department_id=%s", (department_id,))
+        cleanup.commit()
+    except Exception:
+        cleanup.rollback()
+        raise
+    finally:
+        cursor.close()
+        cleanup.close()
+
+
+def test_category_hierarchy_and_audit_are_persisted(settings_admin):
+    from itoms.db.connection import get_connection
+    from itoms.services.system_settings import create_category, list_settings
+
+    actor = settings_admin["employee_id"]
+    parent = create_category(
+        actor_employee_id=actor, module_key="projects",
+        category_name=f"Project category {settings_admin['suffix']}",
+    )
+    child = create_category(
+        actor_employee_id=actor, module_key="projects",
+        category_name=f"Subcategory {settings_admin['suffix']}",
+        parent_category_id=parent,
+    )
+    result = list_settings(actor_employee_id=actor)
+    assert {row["category_id"] for row in result["categories"]} >= {parent, child}
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """SELECT COUNT(*) FROM audit_events
+               WHERE actor_employee_id=%s AND event_key='SYSTEM_CATEGORY_CREATED'""",
+            (actor,),
+        )
+        assert cur.fetchone()[0] == 2
+    finally:
+        cur.close()
+        conn.close()
+
+
+def test_workflow_statuses_and_transitions_are_retrievable(settings_admin):
+    from itoms.services.system_settings import (
+        create_workflow, create_workflow_status, create_workflow_transition,
+        list_workflow_configuration, SystemSettingsError,
+    )
+
+    actor = settings_admin["employee_id"]
+    workflow_id = create_workflow(
+        actor_employee_id=actor, module_key="projects",
+        workflow_key=f"test_flow_{settings_admin['suffix']}",
+        workflow_name="Integration workflow",
+    )
+    rows = list_workflow_configuration(
+        module_key="projects", workflow_key=f"test_flow_{settings_admin['suffix']}"
+    )
+    initial = next(row for row in rows["statuses"] if row["is_initial"])
+    final_id = create_workflow_status(
+        actor_employee_id=actor, workflow_id=workflow_id,
+        status_key="DONE", status_label="Done", is_final=True,
+    )
+    transition_id = create_workflow_transition(
+        actor_employee_id=actor, workflow_id=workflow_id,
+        from_status_id=int(initial["status_id"]), to_status_id=final_id,
+        action_key="complete",
+    )
+    rows = list_workflow_configuration(
+        module_key="projects", workflow_key=f"test_flow_{settings_admin['suffix']}"
+    )
+    assert any(int(row["transition_id"]) == transition_id for row in rows["transitions"])
+    with pytest.raises(SystemSettingsError, match="final status"):
+        create_workflow_transition(
+            actor_employee_id=actor, workflow_id=workflow_id,
+            from_status_id=final_id, to_status_id=int(initial["status_id"]),
+            action_key="reopen_from_final",
+        )
+
+
+def test_notification_rules_are_available_to_event_consumers(settings_admin):
+    from itoms.services.system_settings import create_notification_rule, get_notification_rules
+
+    actor = settings_admin["employee_id"]
+    key = f"project_event_{settings_admin['suffix']}"
+    create_notification_rule(
+        actor_employee_id=actor, rule_key=key, module_key="projects",
+        event_key="PROJECT_CREATED", recipient_type="REQUESTER",
+        recipient_reference=None, channel="IN_APP",
+    )
+    rules = get_notification_rules(module_key="projects", event_key="PROJECT_CREATED")
+    assert any(row["rule_key"] == key and row["channel"] == "IN_APP" for row in rules)
+
+
+def test_change_approval_policy_is_retrievable_and_self_approval_disabled(settings_admin):
+    from itoms.services.system_settings import save_approval_policy, get_approval_policy
+
+    actor = settings_admin["employee_id"]
+    save_approval_policy(
+        actor_employee_id=actor, module_key="changes", request_type="CHANGE",
+        policy_name="Change approvals", is_enabled=True, min_approvers=2,
+        max_approvers=4, sequential=True,
+    )
+    policy = get_approval_policy(module_key="changes", request_type="CHANGE")
+    assert policy["min_approvers"] == 2
+    assert policy["max_approvers"] == 4
+    assert policy["sequential"] == 1
+    assert policy["allow_self_approval"] == 0
+
+
+def test_module_switch_persists_and_controls_module_state(settings_admin):
+    from itoms.services.system_settings import update_module, module_is_enabled
+
+    actor = settings_admin["employee_id"]
+    try:
+        assert update_module(actor_employee_id=actor, module_key="projects", is_enabled=False)
+        assert module_is_enabled("projects") is False
+    finally:
+        update_module(actor_employee_id=actor, module_key="projects", is_enabled=True)
+    assert module_is_enabled("projects") is True
+
+
+def test_non_admin_cannot_change_module_configuration(settings_admin):
+    from itoms.db.connection import get_connection
+    from itoms.services.system_settings import SystemSettingsError, update_module, module_is_enabled
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("INSERT INTO employees (employee_code,full_name,department_id) VALUES (%s,%s,%s)",
+                    (f"OUT-{settings_admin['suffix']}", "Settings outsider", settings_admin["department_id"]))
+        outsider = int(cur.lastrowid)
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+    with pytest.raises(SystemSettingsError, match="Not authorized"):
+        update_module(actor_employee_id=outsider, module_key="projects", is_enabled=False)
+    assert module_is_enabled("projects") is True
+
+    cleanup = get_connection()
+    cursor = cleanup.cursor()
+    try:
+        cursor.execute("DELETE FROM employees WHERE employee_id=%s", (outsider,))
+        cleanup.commit()
+    finally:
+        cursor.close()
+        cleanup.close()
