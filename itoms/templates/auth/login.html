@@ -1,0 +1,26 @@
+{% extends "auth/base.html" %}
+{% block title %}Sign in · ITOMS{% endblock %}
+{% block content %}
+<div class="auth-heading">
+  <p class="auth-eyebrow">WELCOME BACK</p>
+  <h1 id="auth-title">Sign in to ITOMS</h1>
+  <p class="auth-description">Use your organization account to access the IT operations workspace.</p>
+</div>
+<form method="post" class="auth-form" novalidate>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="mb-3">
+    <label class="form-label" for="username">Username</label>
+    <input class="form-control auth-input" id="username" name="username" type="text" autocomplete="username" maxlength="120" placeholder="Enter your username" required autofocus>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="password">Password</label>
+    <input class="form-control auth-input" id="password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
+  </div>
+  <div class="mb-4">
+    <label class="form-label" for="otp_code">Authenticator code <span class="auth-optional">Optional</span></label>
+    <input class="form-control auth-input" id="otp_code" name="otp_code" type="text" inputmode="text" pattern="[A-Za-z0-9]{6,10}" maxlength="10" autocomplete="one-time-code" placeholder="Enter your verification code">
+    <div class="form-text">Enter a code from your authenticator app when MFA is enabled.</div>
+  </div>
+  <button class="btn btn-primary auth-submit w-100" type="submit">Sign in <span aria-hidden="true">→</span></button>
+</form>
+{% endblock %}
