@@ -1,14 +1,16 @@
-"""Local development entry point for ITOMS.
+"""Local development entry point for ITOMS."""
 
-Run from the repository root with:
+from pathlib import Path
+from dotenv import load_dotenv
 
-    python run.py
-"""
+BASE_DIR = Path(__file__).resolve().parent
+ENV_FILE = BASE_DIR / ".env"
 
-from itoms import create_app
+load_dotenv(dotenv_path=ENV_FILE, override=True)
+
+from itoms import create_app  # noqa: E402
 
 app = create_app()
 
-
 if __name__ == "__main__":
-    app.run()
+    app.run(debug=True)
