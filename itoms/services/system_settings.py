@@ -42,6 +42,8 @@ def _identifier(value: Any, label: str, limit: int = 80) -> str:
 
 
 def _positive_id(value: Any, label: str) -> int:
+    if isinstance(value, bool):
+        raise SystemSettingsError(f"{label} must be a positive integer.")
     try:
         result = int(value)
     except (TypeError, ValueError):
