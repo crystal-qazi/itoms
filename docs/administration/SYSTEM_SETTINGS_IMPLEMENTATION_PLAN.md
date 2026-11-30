@@ -63,7 +63,7 @@ Service Requests now consumes its configured workflow and notification rules. Th
 - [x] Change and Release approval submissions enforce enabled configured policies.
 - [x] Unauthorized access/mutation is denied by server-side authorization.
 - [x] Mutations are CSRF-protected and audit writes are transactional.
-- [x] CI passes on the final feature-branch head (run [46472557635](https://github.com/crystal-qazi/itoms/actions/runs/46472557635)).
+- [x] CI passes on the final feature-branch head (run [46473923636](https://github.com/crystal-qazi/itoms/actions/runs/46473923636)).
 - [ ] Manual browser/accessibility acceptance completed.
 
 Do not close Issue #24 or claim production-ready acceptance until the CI and manual gates above have been checked.
