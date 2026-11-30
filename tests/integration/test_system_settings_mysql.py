@@ -56,10 +56,10 @@ def settings_admin(mysql_app):
             (f"Settings Admin {suffix}", "Temporary System Settings integration role"),
         )
         role_id = int(cur.lastrowid)
-        cur.execute("SELECT permission_id FROM permissions WHERE permission_key IN (%s,%s)",
-                    ("system.settings.manage", "approvals.create"))
+        cur.execute("SELECT permission_id FROM permissions WHERE permission_key IN (%s,%s,%s)",
+                    ("system.settings.manage", "approvals.create", "service_request.update"))
         permission_ids = [int(row[0]) for row in cur.fetchall()]
-        assert len(permission_ids) == 2, "System Settings and approval permission migrations must be applied"
+        assert len(permission_ids) == 3, "System Settings, approval and Service Request permission migrations must be applied"
         cur.executemany("INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
                         [(role_id, permission_id) for permission_id in permission_ids])
         cur.execute(
@@ -85,6 +85,12 @@ def settings_admin(mysql_app):
     cleanup = get_connection()
     cursor = cleanup.cursor()
     try:
+        cursor.execute("SELECT request_id FROM service_requests WHERE created_by=%s", (employee_id,))
+        request_ids = [int(row[0]) for row in cursor.fetchall()]
+        if request_ids:
+            marks = ",".join(["%s"] * len(request_ids))
+            cursor.execute(f"DELETE FROM service_request_activity WHERE request_id IN ({marks})", tuple(request_ids))
+            cursor.execute(f"DELETE FROM service_requests WHERE request_id IN ({marks})", tuple(request_ids))
         cursor.execute(
             "SELECT category_id FROM system_categories WHERE created_by=%s ORDER BY category_id DESC",
             (employee_id,),
@@ -320,6 +326,78 @@ def test_service_request_event_uses_configured_notification_recipient(settings_a
     except Exception:
         conn.rollback()
         raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def test_service_request_uses_admin_configured_workflow(settings_admin):
+    from itoms.db.connection import get_connection
+    from itoms.services.service_requests import (
+        list_request_status_options, transition_request,
+    )
+    from itoms.services.system_settings import (
+        create_workflow, create_workflow_status, create_workflow_transition,
+        list_workflow_configuration,
+    )
+
+    actor = settings_admin["employee_id"]
+    suffix = settings_admin["suffix"]
+    workflow_id = create_workflow(
+        actor_employee_id=actor, module_key="service_requests",
+        workflow_key="service_request", workflow_name="Service Request lifecycle",
+    )
+    progress_id = create_workflow_status(
+        actor_employee_id=actor, workflow_id=workflow_id,
+        status_key="IN_PROGRESS", status_label="In progress",
+    )
+    done_id = create_workflow_status(
+        actor_employee_id=actor, workflow_id=workflow_id,
+        status_key="DONE", status_label="Done", is_final=True,
+    )
+    config = list_workflow_configuration(
+        module_key="service_requests", workflow_key="service_request"
+    )
+    open_id = next(int(row["status_id"]) for row in config["statuses"] if row["status_key"] == "open")
+    create_workflow_transition(
+        actor_employee_id=actor, workflow_id=workflow_id,
+        from_status_id=open_id, to_status_id=progress_id, action_key="start",
+    )
+    create_workflow_transition(
+        actor_employee_id=actor, workflow_id=workflow_id,
+        from_status_id=progress_id, to_status_id=done_id, action_key="complete",
+    )
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """INSERT INTO service_requests
+               (request_number,title,description,requester_employee_id,created_by)
+               VALUES (%s,%s,%s,%s,%s)""",
+            (f"SR-SET-{suffix}", "Settings workflow test", "Dynamic workflow test", actor, actor),
+        )
+        request_id = int(cur.lastrowid)
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+    options = list_request_status_options()
+    assert {row["status_key"] for row in options} == {"OPEN", "IN_PROGRESS", "DONE"}
+    transition_request(actor_employee_id=actor, request_id=request_id, new_status="IN_PROGRESS")
+    transition_request(
+        actor_employee_id=actor, request_id=request_id, new_status="DONE",
+        resolution_notes="Dynamic workflow completed.",
+    )
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT status,completed_at FROM service_requests WHERE request_id=%s", (request_id,))
+        status, completed_at = cur.fetchone()
+        assert status == "DONE"
+        assert completed_at is not None
     finally:
         cur.close()
         conn.close()
