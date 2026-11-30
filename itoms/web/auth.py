@@ -106,7 +106,7 @@ def change_password_route():
         return redirect(url_for("auth.login"))
     csrf = session.setdefault("csrf_token", secrets.token_urlsafe(32))
     if request.method == "GET":
-        return render_template_string("""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Change password</title><h1>Change password</h1><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><label>Current password <input type="password" name="current_password" required></label><label>New password <input type="password" name="new_password" required minlength="12"></label><button type="submit">Change password</button></form></html>""", csrf=csrf)
+        return render_template_string("""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Change password</title><h1>Change password</h1><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><label>Current password <input type="password" name="current_password" autocomplete="current-password" required></label><label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="12"></label><button type="submit">Change password</button></form></html>""", csrf=csrf)
     if not hmac.compare_digest(str(csrf), str(request.form.get("csrf_token", ""))):
         return "Invalid request token", 400
     try:
