@@ -459,3 +459,13 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Updated `run.py` to call `dotenv.load_dotenv()` before importing `itoms.create_app`; updated local setup documentation accordingly.
 - Implementation branch commit: `9fe796c408ef9851ba20bf4225d35cbbc23c2004`. Documentation follow-up commit recorded on the same branch.
 - This resolves automatic dotenv loading for `python run.py`; successful startup still depends on the user's `.env` containing a real generated `ITOMS_SECRET_KEY` and valid Fernet `ITOMS_TOTP_ENCRYPTION_KEY`, plus working MySQL configuration. Local runtime/tests have not been executed from this environment.
+
+
+### 2026-11-30 — Make local run.py dotenv loading deterministic
+- User confirmed that the local startup fix using an absolute `.env` path works on Windows.
+- Updated `run.py` on `feature/itoms-foundation` to resolve `.env` from the script directory with `Path(__file__).resolve().parent`, call `load_dotenv(dotenv_path=ENV_FILE, override=True)` before importing `itoms.create_app`, and start the local development server with `debug=True`.
+- Updated `docs/development/SETUP.md` to document deterministic repository-root `.env` resolution, including when launched from another current working directory.
+- GitHub commits: `7835da161436ed26d0757a621096f5c33379318a` (`run.py`) and `9368b2f6d720a921881889784fd3235e160d7682` (setup guide).
+- The user verified that the equivalent local change starts the application. The final committed revision was fetched from GitHub for content review; it has not been independently executed in this environment, and no automated test suite was run as part of this small startup-entry-point change.
+- `itoms/config.py` on GitHub already contains no secret-printing debug statements; no configuration file change was needed. Do not log or expose secret values.
+- Implementation changes remain on `feature/itoms-foundation`; this memory entry is recorded on canonical `main`. No branch merge or force-push was performed.
