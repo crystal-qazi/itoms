@@ -1,0 +1,20 @@
+{% extends "auth/base.html" %}
+{% block title %}Save MFA recovery codes · ITOMS{% endblock %}
+{% block content %}
+<div class="auth-heading">
+  <p class="auth-eyebrow">ACCOUNT SECURITY · SETUP COMPLETE</p>
+  <h1 id="auth-title">Save your recovery codes</h1>
+  <p class="auth-description">Multi-factor authentication is enabled. Keep these backup codes somewhere safe in case you cannot access your authenticator app.</p>
+</div>
+<div class="mfa-recovery-warning" role="alert">
+  <span class="mfa-warning-icon" aria-hidden="true">!</span>
+  <p><strong>Important:</strong> Each recovery code can be used only once. These codes will not be shown again after you leave this page.</p>
+</div>
+<div class="mfa-recovery-grid" aria-label="One-time recovery codes">
+  {% for item in codes %}
+    <code class="mfa-recovery-code">{{ item }}</code>
+  {% endfor %}
+</div>
+<p class="mfa-recovery-guidance">Save all codes in a secure password manager or another protected location. Do not share them with anyone.</p>
+<a class="btn btn-primary auth-submit w-100 text-decoration-none" href="{{ url_for('auth.home') }}">I've saved my codes — continue <span aria-hidden="true">→</span></a>
+{% endblock %}
