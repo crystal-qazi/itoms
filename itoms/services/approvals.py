@@ -6,6 +6,49 @@ from itoms.services.authorization import has_permission, has_permission_in_trans
 class ApprovalError(ValueError):
     """Approval operation is invalid or unauthorized."""
 
+def enforce_configured_approval_policy(
+    cur, *, module_key: str, request_type: str,
+    approver_employee_ids: list[int],
+) -> None:
+    """Enforce an enabled System Settings policy inside the caller's transaction."""
+    cur.execute(
+        """SELECT min_approvers,max_approvers,sequential,allow_self_approval,
+                  approver_role_id
+           FROM system_approval_policies
+           WHERE module_key=%s AND request_type=%s AND is_enabled=TRUE
+           FOR UPDATE""",
+        (module_key, request_type.lower()),
+    )
+    policy = cur.fetchone()
+    if not policy:
+        return
+    minimum, maximum, sequential, allow_self, approver_role_id = policy
+    if not sequential:
+        raise ApprovalError("Only sequential approval policies are supported.")
+    if allow_self:
+        raise ApprovalError("Self-approval is prohibited by ITOMS policy.")
+    if not int(minimum) <= len(approver_employee_ids) <= int(maximum):
+        raise ApprovalError(
+            f"This approval policy requires {minimum} to {maximum} approvers."
+        )
+    if approver_role_id:
+        marks = ",".join(["%s"] * len(approver_employee_ids))
+        cur.execute(
+            f"""SELECT a.employee_id FROM employee_role_assignments a
+                JOIN application_roles r ON r.role_id=a.role_id AND r.is_active=TRUE
+                WHERE a.role_id=%s AND a.employee_id IN ({marks})
+                  AND a.is_active=TRUE
+                  AND (a.expires_at IS NULL OR a.expires_at>UTC_TIMESTAMP())
+                ORDER BY a.employee_id""",
+            (approver_role_id, *approver_employee_ids),
+        )
+        eligible = {int(row[0]) for row in cur.fetchall()}
+        if eligible != set(approver_employee_ids):
+            raise ApprovalError(
+                "Every approver must have the role required by the configured policy."
+            )
+
+
 def create_approval(*, actor_employee_id: int, request_type: str, resource_type: str,
                     resource_id: str, approver_employee_ids: list[int],
                     reason: str | None = None) -> int:
@@ -28,45 +71,12 @@ def create_approval(*, actor_employee_id: int, request_type: str, resource_type:
             lock_employee_ids=approvers,
         ):
             raise ApprovalError("Not authorized to create approvals.")
-        # Apply an enabled System Settings policy to the supported approval
-        # workflows. The policy is read and enforced in this same transaction.
-        module_key = {"CHANGE": "changes"}.get(request_type.upper())
+        module_key = {"CHANGE": "changes", "RELEASE": "releases"}.get(request_type.upper())
         if module_key:
-            cur.execute(
-                """SELECT min_approvers,max_approvers,sequential,allow_self_approval,
-                          approver_role_id
-                   FROM system_approval_policies
-                   WHERE module_key=%s AND request_type=%s AND is_enabled=TRUE
-                   FOR UPDATE""",
-                (module_key, request_type.lower()),
+            enforce_configured_approval_policy(
+                cur, module_key=module_key, request_type=request_type,
+                approver_employee_ids=approvers,
             )
-            policy = cur.fetchone()
-            if policy:
-                minimum, maximum, sequential, allow_self, approver_role_id = policy
-                if not sequential:
-                    raise ApprovalError("Only sequential approval policies are supported.")
-                if allow_self:
-                    raise ApprovalError("Self-approval is prohibited by ITOMS policy.")
-                if not int(minimum) <= len(approvers) <= int(maximum):
-                    raise ApprovalError(
-                        f"This approval policy requires {minimum} to {maximum} approvers."
-                    )
-                if approver_role_id:
-                    marks = ",".join(["%s"] * len(approvers))
-                    cur.execute(
-                        f"""SELECT a.employee_id FROM employee_role_assignments a
-                            JOIN application_roles r ON r.role_id=a.role_id AND r.is_active=TRUE
-                            WHERE a.role_id=%s AND a.employee_id IN ({marks})
-                              AND a.is_active=TRUE
-                              AND (a.expires_at IS NULL OR a.expires_at>UTC_TIMESTAMP())
-                            ORDER BY a.employee_id""",
-                        (approver_role_id, *approvers),
-                    )
-                    eligible = {int(row[0]) for row in cur.fetchall()}
-                    if eligible != set(approvers):
-                        raise ApprovalError(
-                            "Every approver must have the role required by the configured policy."
-                        )
         for approver in approvers:
             cur.execute(
                 "SELECT 1 FROM employees WHERE employee_id=%s AND is_active=TRUE",
