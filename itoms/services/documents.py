@@ -222,6 +222,10 @@ def upload_document(
         raise DocumentError("Not authorized to upload documents.")
     if folder_id is not None and (type(folder_id) is not int or folder_id <= 0):
         raise DocumentError("Document folder was not found.")
+    if folder_id is not None and _folder_access_level_for_employee(
+        actor_employee_id, folder_id
+    ) not in {"UPLOAD", "MANAGE"}:
+        raise DocumentError("Document folder was not found or upload access was denied.")
     if classification not in CLASSIFICATIONS:
         raise DocumentError("Invalid document classification.")
     if not isinstance(content, bytes) or not content or len(content) > MAX_FILE_BYTES:
@@ -353,10 +357,15 @@ def list_documents(*, employee_id: int) -> list[dict]:
             resource_id=str(row["file_id"]),
         )
         folder_level = folder_access.get(row["folder_id"])
+        folder_bound = row["folder_id"] is not None
+        folder_read = folder_level in {"READ", "UPLOAD", "MANAGE"}
         can_read = (
-            has_permission(employee_id, "document.read", context)
-            or bool(row["shared_download"])
-            or folder_level in {"READ", "UPLOAD", "MANAGE"}
+            (folder_read or bool(row["shared_download"]))
+            if folder_bound
+            else (
+                has_permission(employee_id, "document.read", context)
+                or bool(row["shared_download"])
+            )
         )
         if can_read:
             row["can_download"] = (
@@ -364,8 +373,8 @@ def list_documents(*, employee_id: int) -> list[dict]:
                 and row["lifecycle_status"] == "ACTIVE"
                 and (
                     bool(row["shared_download"])
-                    or folder_level in {"READ", "UPLOAD", "MANAGE"}
-                    or has_permission(employee_id, "document.download", context)
+                    or (folder_read if folder_bound
+                        else has_permission(employee_id, "document.download", context))
                 )
             )
             row["can_share"] = has_permission(employee_id, "document.share", context)
@@ -415,9 +424,14 @@ def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, st
         resource_id=str(file_id),
     )
     folder_level = _folder_access_level_for_employee(employee_id, row["folder_id"])
-    if (not row["shared_download"]
-            and folder_level not in {"READ", "UPLOAD", "MANAGE"}
-            and not has_permission(employee_id, "document.download", context)):
+    folder_bound = row["folder_id"] is not None
+    if folder_bound:
+        allowed = bool(row["shared_download"]) or folder_level in {"READ", "UPLOAD", "MANAGE"}
+    else:
+        allowed = bool(row["shared_download"]) or has_permission(
+            employee_id, "document.download", context
+        )
+    if not allowed:
         raise DocumentError("Document was not found.")
     if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document is unavailable until a clean scan and active lifecycle are confirmed.")
@@ -458,9 +472,14 @@ def download_document_version(
         resource_id=str(file_id),
     )
     folder_level = _folder_access_level_for_employee(employee_id, row["folder_id"])
-    if (not row["shared_download"]
-            and folder_level not in {"READ", "UPLOAD", "MANAGE"}
-            and not has_permission(employee_id, "document.download", context)):
+    folder_bound = row["folder_id"] is not None
+    if folder_bound:
+        allowed = bool(row["shared_download"]) or folder_level in {"READ", "UPLOAD", "MANAGE"}
+    else:
+        allowed = bool(row["shared_download"]) or has_permission(
+            employee_id, "document.download", context
+        )
+    if not allowed:
         raise DocumentError("Document version was not found.")
     if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document version is unavailable until a clean scan and active lifecycle are confirmed.")
@@ -893,15 +912,17 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
         )
         shared_download = bool(owner["shared_download"])
         folder_level = _folder_access_level_for_employee(employee_id, owner["folder_id"])
+        folder_bound = owner["folder_id"] is not None
         folder_read = folder_level in {"READ", "UPLOAD", "MANAGE"}
-        if (not shared_download and not folder_read
-                and not has_permission(employee_id, "document.read", context)):
+        if folder_bound:
+            readable = shared_download or folder_read
+            downloadable = readable
+        else:
+            readable = shared_download or has_permission(employee_id, "document.read", context)
+            downloadable = shared_download or has_permission(employee_id, "document.download", context)
+        if not readable:
             raise DocumentError("Document was not found.")
-        can_download = (
-            owner["lifecycle_status"] == "ACTIVE"
-            and (shared_download or folder_read
-                 or has_permission(employee_id, "document.download", context))
-        )
+        can_download = owner["lifecycle_status"] == "ACTIVE" and downloadable
         can_restore = (
             owner["lifecycle_status"] == "ACTIVE"
             and has_permission(employee_id, "document.version.manage", context)
@@ -1216,9 +1237,12 @@ def _folder_access_level(cur, employee_id: int, folder_id: int) -> str | None:
 
 
 def _require_folder_access(cur, employee_id: int, folder_id: int, required: str) -> str:
-    """Require an inherited folder ACL level; never trust a client-supplied owner."""
+    """Require inherited ACL access while serializing with ACL changes."""
     if required not in FOLDER_ACCESS_LEVELS:
         raise DocumentError("Invalid document folder permission.")
+    cur.execute("SELECT folder_id FROM document_folders WHERE folder_id=%s FOR UPDATE", (folder_id,))
+    if not cur.fetchone():
+        raise DocumentError("Document folder was not found or access was denied.")
     level = _folder_access_level(cur, employee_id, folder_id)
     if level is None or FOLDER_ACCESS_LEVELS[level] < FOLDER_ACCESS_LEVELS[required]:
         raise DocumentError("Document folder was not found or access was denied.")
@@ -1294,7 +1318,7 @@ def create_document_folder(
     name = (folder_name or "").strip()
     if (not name or len(name) > 120 or name in {".", ".."}
             or any(ord(char) < 32 or ord(char) == 127 for char in name)
-            or "/" in name or "\\\\" in name):
+            or "/" in name or "\\" in name):
         raise DocumentError("Folder name must be 1–120 characters and cannot contain path separators.")
     if parent_folder_id is not None and (
         type(parent_folder_id) is not int or parent_folder_id <= 0
@@ -1352,7 +1376,8 @@ def set_document_folder_access(
     access_level: str | None,
 ) -> None:
     """Grant, change or revoke an employee's inherited folder access."""
-    if (type(folder_id) is not int or folder_id <= 0
+    if (type(actor_employee_id) is not int or actor_employee_id <= 0
+            or type(folder_id) is not int or folder_id <= 0
             or type(employee_id) is not int or employee_id <= 0):
         raise DocumentError("Document folder or employee was not found.")
     if access_level not in {None, "READ", "UPLOAD", "MANAGE"}:

@@ -132,7 +132,10 @@ def document_fixture(monkeypatch):
                 f"DELETE FROM document_folders WHERE folder_id IN ({folder_marks})",
                 tuple(folder_ids),
             )
-        cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (employee_id,))
+        cursor.execute(
+            f"DELETE FROM audit_events WHERE actor_employee_id IN ({employee_marks})",
+            tuple(cleanup_employee_ids),
+        )
         for extra_employee_id in data["extra_employee_ids"]:
             cursor.execute("DELETE FROM employees WHERE employee_id=%s", (extra_employee_id,))
         cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (employee_id,))

@@ -69,8 +69,8 @@ def upload():
             flash("Document uploaded and cleared by Trend Micro.", "success")
         else:
             flash("Document is quarantined because the antivirus scan did not confirm CLEAN.", "warning")
-    except DocumentError as exc:
-        flash(str(exc), "danger")
+    except (DocumentError, ValueError, TypeError) as exc:
+        flash(str(exc) or "Invalid document upload details.", "danger")
     return redirect(url_for("documents.index"))
 
 
