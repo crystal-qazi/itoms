@@ -330,6 +330,14 @@ def transition_release(*, actor_employee_id: int, release_id: int, new_status: s
                 )
                 if not cur.fetchone():
                     raise ReleaseError("Every release approver must be active and belong to the release department.")
+            from itoms.services.approvals import ApprovalError, enforce_configured_approval_policy
+            try:
+                enforce_configured_approval_policy(
+                    cur, module_key="releases", request_type="RELEASE",
+                    approver_employee_ids=approvers,
+                )
+            except ApprovalError as exc:
+                raise ReleaseError(str(exc)) from None
             cur.execute(
                 """INSERT INTO approval_requests
                    (request_type,resource_type,resource_id,requested_by,request_reason)
