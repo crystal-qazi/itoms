@@ -1240,9 +1240,20 @@ def _require_folder_access(cur, employee_id: int, folder_id: int, required: str)
     """Require inherited ACL access while serializing with ACL changes."""
     if required not in FOLDER_ACCESS_LEVELS:
         raise DocumentError("Invalid document folder permission.")
-    cur.execute("SELECT folder_id FROM document_folders WHERE folder_id=%s FOR UPDATE", (folder_id,))
-    if not cur.fetchone():
-        raise DocumentError("Document folder was not found or access was denied.")
+    current_folder_id = folder_id
+    visited = set()
+    while current_folder_id is not None:
+        if current_folder_id in visited:
+            raise DocumentError("Document folder hierarchy is invalid.")
+        visited.add(current_folder_id)
+        cur.execute(
+            "SELECT folder_id,parent_folder_id FROM document_folders WHERE folder_id=%s FOR UPDATE",
+            (current_folder_id,),
+        )
+        folder_row = cur.fetchone()
+        if not folder_row:
+            raise DocumentError("Document folder was not found or access was denied.")
+        current_folder_id = folder_row[1]
     level = _folder_access_level(cur, employee_id, folder_id)
     if level is None or FOLDER_ACCESS_LEVELS[level] < FOLDER_ACCESS_LEVELS[required]:
         raise DocumentError("Document folder was not found or access was denied.")
@@ -1307,6 +1318,7 @@ def list_document_folders(*, employee_id: int) -> list[dict]:
             item["access_level"] = level
             item["depth"] = depth
             item["can_manage"] = level == "MANAGE"
+            item["can_upload"] = FOLDER_ACCESS_LEVELS[level] >= FOLDER_ACCESS_LEVELS["UPLOAD"]
             visible.append(item)
     return visible
 

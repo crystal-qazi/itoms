@@ -16,7 +16,7 @@
 ## Folder structure and access control
 
 - Folders are employee-owned and may contain subfolders. A child folder inherits the same owner as its parent; moving or reparenting folders is not exposed.
-- Folder ACL levels are READ, UPLOAD and MANAGE. Levels are hierarchical: UPLOAD includes READ, and MANAGE includes UPLOAD and READ. Grants on a parent folder are inherited by every descendant.
+- Folder ACL levels are READ, UPLOAD and MANAGE. Levels are hierarchical: UPLOAD includes READ, and MANAGE includes UPLOAD and READ. Grants on a parent folder are inherited by every descendant; when multiple ancestor grants apply, the strongest level wins (a weaker child grant does not reduce an inherited parent grant).
 - Folder owners have implicit MANAGE access throughout their folder tree. Only an owner or an employee with inherited MANAGE access can create child folders or grant/change/revoke ACL entries.
 - Root-folder creation requires the explicit `document.folder.create` permission. Folder uploads require inherited UPLOAD or MANAGE access; unfiled uploads continue to require `document.upload`.
 - Folder ACLs are checked server-side for listing, document metadata visibility, downloads, historical-version downloads and uploads. Revoking an inherited grant removes access to descendants. Folder access grants/revocations and folder creation are audited.

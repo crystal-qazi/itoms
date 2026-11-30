@@ -512,5 +512,9 @@ def test_folder_acl_inherits_to_subfolders_and_controls_upload_download(document
         employee_id=recipient_id, access_level=None,
     )
     assert documents.list_document_folders(employee_id=recipient_id) == []
+    assert not any(
+        item["file_id"] == uploaded["file_id"]
+        for item in documents.list_documents(employee_id=recipient_id)
+    )
     with pytest.raises(documents.DocumentError, match="not found"):
         documents.download_document(employee_id=recipient_id, file_id=uploaded["file_id"])

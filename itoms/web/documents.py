@@ -41,7 +41,10 @@ def index():
         "documents/index.html", documents=items, shares=list_document_shares(employee_id=g.employee_id),
         versions={item["file_id"]: list_document_versions(employee_id=g.employee_id, file_id=item["file_id"])
                   for item in items},
-        can_upload=has_permission(g.employee_id, "document.upload"),
+        can_upload=(
+            has_permission(g.employee_id, "document.upload")
+            or any(folder["can_upload"] for folder in folders)
+        ),
         can_manage_types=can_manage_types, allowed_types=allowed_types,
         folders=folders,
         can_create_root_folder=has_permission(g.employee_id, "document.folder.create"),
