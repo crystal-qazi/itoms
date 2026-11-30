@@ -25,30 +25,100 @@ TRANSITIONS = {
 
 
 def _queue_request_notification(
-    cur, *, recipient_employee_id: int | None, actor_employee_id: int,
-    notification_type: str, title: str, body: str, request_id: int,
+    cur, *, actor_employee_id: int, notification_type: str, title: str,
+    body: str, request_id: int, event_key: str,
+    requester_employee_id: int | None, assignee_employee_id: int | None,
+    team_id: int | None,
 ) -> None:
-    """Queue an in-app notification inside the owning request transaction."""
-    if not recipient_employee_id or recipient_employee_id == actor_employee_id:
-        return
+    """Queue rule-routed notifications in the owning Service Request transaction."""
     cur.execute(
-        "SELECT 1 FROM employees WHERE employee_id=%s AND is_active=TRUE",
-        (recipient_employee_id,),
+        """SELECT rule_key,recipient_type,recipient_reference,channel
+           FROM system_notification_rules
+           WHERE module_key='service_requests' AND event_key=%s AND is_enabled=TRUE
+           ORDER BY rule_id""",
+        (event_key,),
     )
-    if not cur.fetchone():
-        return
-    cur.execute(
-        """INSERT INTO notifications
-           (recipient_employee_id,notification_type,title,body,target_type,target_id)
-           VALUES (%s,%s,%s,%s,'service_request',%s)""",
-        (recipient_employee_id, notification_type, title[:200], body[:2000], str(request_id)),
-    )
-    notification_id = int(cur.lastrowid)
-    cur.execute(
-        """INSERT INTO notification_outbox
-           (notification_id,channel,available_at) VALUES (%s,'IN_APP',UTC_TIMESTAMP())""",
-        (notification_id,),
-    )
+    rules = cur.fetchall()
+    recipients: dict[int, set[str]] = {}
+
+    def add_recipient(employee_id: int | None, channel: str) -> None:
+        if employee_id and employee_id != actor_employee_id:
+            recipients.setdefault(int(employee_id), set()).add(channel)
+
+    if not rules:
+        # Preserve the established requester/assignee in-app behavior until
+        # administrators define explicit routing rules for this event.
+        add_recipient(requester_employee_id, "IN_APP")
+        add_recipient(assignee_employee_id, "IN_APP")
+    else:
+        for rule_key, recipient_type, reference, channel in rules:
+            employee_ids: list[int] = []
+            if recipient_type == "REQUESTER":
+                if requester_employee_id:
+                    employee_ids = [int(requester_employee_id)]
+            elif recipient_type == "ASSIGNEE":
+                if assignee_employee_id:
+                    employee_ids = [int(assignee_employee_id)]
+            elif recipient_type == "EMPLOYEE":
+                employee_ids = [int(reference)]
+            elif recipient_type == "TEAM":
+                cur.execute(
+                    """SELECT e.employee_id FROM employee_team_memberships m
+                       JOIN employees e ON e.employee_id=m.employee_id AND e.is_active=TRUE
+                       JOIN teams t ON t.team_id=m.team_id AND t.is_active=TRUE
+                       WHERE m.team_id=%s ORDER BY e.employee_id""",
+                    (reference,),
+                )
+                employee_ids = [int(row[0]) for row in cur.fetchall()]
+            elif recipient_type == "ROLE":
+                cur.execute(
+                    """SELECT DISTINCT e.employee_id
+                       FROM employee_role_assignments a
+                       JOIN application_roles r ON r.role_id=a.role_id AND r.is_active=TRUE
+                       JOIN employees e ON e.employee_id=a.employee_id AND e.is_active=TRUE
+                       WHERE a.role_id=%s AND a.is_active=TRUE
+                         AND (a.expires_at IS NULL OR a.expires_at>UTC_TIMESTAMP())
+                       ORDER BY e.employee_id""",
+                    (reference,),
+                )
+                employee_ids = [int(row[0]) for row in cur.fetchall()]
+            for employee_id in employee_ids:
+                add_recipient(employee_id, channel)
+            cur.execute(
+                """INSERT INTO audit_events
+                   (actor_employee_id,event_key,target_type,target_id,outcome,details)
+                   VALUES (%s,'NOTIFICATION_RULE_APPLIED','service_request',%s,'SUCCESS',
+                           JSON_OBJECT('rule_key',%s,'event_key',%s,'recipient_count',%s))""",
+                (actor_employee_id, str(request_id), rule_key, event_key, len(employee_ids)),
+            )
+
+    for employee_id in sorted(recipients):
+        channels = sorted(recipients[employee_id])
+        cur.execute(
+            "SELECT email FROM employees WHERE employee_id=%s AND is_active=TRUE FOR UPDATE",
+            (employee_id,),
+        )
+        employee = cur.fetchone()
+        if not employee:
+            continue
+        if "EMAIL" in channels and not employee[0]:
+            raise ServiceRequestError(
+                "A configured email notification recipient does not have an email address."
+            )
+        cur.execute(
+            """INSERT INTO notifications
+               (recipient_employee_id,notification_type,title,body,target_type,target_id)
+               VALUES (%s,%s,%s,%s,'service_request',%s)""",
+            (employee_id, notification_type, title[:200], body[:2000], str(request_id)),
+        )
+        notification_id = int(cur.lastrowid)
+        for channel in channels:
+            cur.execute(
+                """INSERT INTO notification_outbox
+                   (notification_id,channel,available_at)
+                   VALUES (%s,%s,UTC_TIMESTAMP())""",
+                (notification_id, channel),
+            )
 
 
 def get_personal_dashboard_summary(*, employee_id: int) -> dict:
@@ -172,20 +242,13 @@ def add_comment(*, actor_employee_id: int, request_id: int, body: str) -> int:
             (actor_employee_id, str(request_id)),
         )
         _queue_request_notification(
-            cur, recipient_employee_id=context.owner_employee_id,
-            actor_employee_id=actor_employee_id,
+            cur, actor_employee_id=actor_employee_id,
             notification_type="SERVICE_REQUEST_COMMENT",
-            title="New comment on your service request",
+            title="New comment on a service request",
             body=f"A comment was added to service request #{request_id}.",
-            request_id=request_id,
-        )
-        _queue_request_notification(
-            cur, recipient_employee_id=assigned_employee_id,
-            actor_employee_id=actor_employee_id,
-            notification_type="SERVICE_REQUEST_COMMENT",
-            title="New comment on an assigned service request",
-            body=f"A comment was added to service request #{request_id}.",
-            request_id=request_id,
+            request_id=request_id, event_key="REQUEST_COMMENTED",
+            requester_employee_id=context.owner_employee_id,
+            assignee_employee_id=assigned_employee_id, team_id=context.team_id,
         )
         conn.commit()
         return comment_id
@@ -842,20 +905,13 @@ def assign_request(
             (actor_employee_id, str(request_id), assigned_team_id, assigned_employee_id),
         )
         _queue_request_notification(
-            cur, recipient_employee_id=context.owner_employee_id,
-            actor_employee_id=actor_employee_id,
+            cur, actor_employee_id=actor_employee_id,
             notification_type="SERVICE_REQUEST_ASSIGNMENT",
-            title="Your service request was assigned",
-            body=f"Service request #{request_id} has been assigned to a team.",
-            request_id=request_id,
-        )
-        _queue_request_notification(
-            cur, recipient_employee_id=assigned_employee_id,
-            actor_employee_id=actor_employee_id,
-            notification_type="SERVICE_REQUEST_ASSIGNMENT",
-            title="A service request was assigned to you",
-            body=f"Service request #{request_id} has been assigned to you.",
-            request_id=request_id,
+            title="Service request assignment updated",
+            body=f"Service request #{request_id} assignment has been updated.",
+            request_id=request_id, event_key="REQUEST_ASSIGNED",
+            requester_employee_id=context.owner_employee_id,
+            assignee_employee_id=assigned_employee_id, team_id=assigned_team_id,
         )
         conn.commit()
     except Exception:
@@ -894,7 +950,7 @@ def transition_request(
         ):
             raise ServiceRequestError("Not authorized to update this service request.")
         cur.execute(
-            """SELECT status,pending_reason,requester_employee_id,assigned_team_id
+            """SELECT status,pending_reason,requester_employee_id,assigned_team_id,assigned_employee_id
                FROM service_requests WHERE request_id=%s FOR UPDATE""",
             (request_id,),
         )
@@ -903,7 +959,7 @@ def transition_request(
             raise ServiceRequestError("Service request was not found.")
         if row[2] != context.owner_employee_id or row[3] != context.team_id:
             raise ServiceRequestError("Service request scope changed; retry the operation.")
-        old_status, current_pending_reason, requester_employee_id, _assigned_team_id = row
+        old_status, current_pending_reason, requester_employee_id, assigned_team_id, assigned_employee_id = row
         next_pending_reason = (
             hold_reason if new_status == "ON_HOLD"
             else (None if old_status == "ON_HOLD" else current_pending_reason)
@@ -935,12 +991,13 @@ def transition_request(
             (actor_employee_id, str(request_id), old_status, new_status),
         )
         _queue_request_notification(
-            cur, recipient_employee_id=requester_employee_id,
-            actor_employee_id=actor_employee_id,
+            cur, actor_employee_id=actor_employee_id,
             notification_type="SERVICE_REQUEST_STATUS",
-            title="Your service request was updated",
+            title="Service request status updated",
             body=f"Service request #{request_id} is now {new_status.replace('_', ' ')}.",
-            request_id=request_id,
+            request_id=request_id, event_key="REQUEST_STATUS_CHANGED",
+            requester_employee_id=requester_employee_id,
+            assignee_employee_id=assigned_employee_id, team_id=assigned_team_id,
         )
         conn.commit()
     except Exception:
