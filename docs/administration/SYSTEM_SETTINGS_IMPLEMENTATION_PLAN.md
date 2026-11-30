@@ -12,7 +12,7 @@
 4. **Workflow configuration:** module-scoped workflows, automatic OPEN initial state, additional active/final statuses, transitions, and guards against invalid final-state/initial-state/deactivation combinations.
 5. **Permissions:** reuses the existing role/permission service and Role Permissions UI. Adds `system.settings.manage`; no parallel authorization model.
 6. **Notification rules:** recipient types REQUESTER/ASSIGNEE/TEAM/ROLE/EMPLOYEE and IN_APP/EMAIL channels. Service Request comment, assignment and status events consume configured rules transactionally, with legacy in-app behavior retained when no event rules exist.
-7. **Approval policies:** sequential Change/Release policy configuration, approver-count bounds and optional approver-role enforcement. Self-approval is always false; no second-Admin approval gate.
+7. **Approval policies:** sequential Change policy configuration, approver-count bounds and optional approver-role enforcement. Self-approval is always false; no second-Admin approval gate.
 8. **Audit:** all mutations are permission-checked, CSRF-protected and audited in the same transaction. Update events include old/new values.
 9. **Service Request workflow adapter:** the `service_requests/service_request` workflow key drives detail-page status choices and server-side transition validation. Migration 049 widens the stored status column to VARCHAR(40), preserving existing values.
 
@@ -44,7 +44,7 @@
 
 ## Runtime adoption boundary
 
-Service Requests now consumes its configured workflow and notification rules. The existing approval engine consumes Change and Release policies. The generic workflow, taxonomy and notification-rule service APIs are available for other modules to adopt incrementally; creating an unused registry record does not silently rewrite another module's existing business workflow or category table. Existing module-specific data is preserved.
+Service Requests now consumes its configured workflow and notification rules. The existing approval engine consumes Change policies. The generic workflow, taxonomy and notification-rule service APIs are available for other modules to adopt incrementally; creating an unused registry record does not silently rewrite another module's existing business workflow or category table. Existing module-specific data is preserved.
 
 ## Verification plan
 
@@ -60,7 +60,7 @@ Service Requests now consumes its configured workflow and notification rules. Th
 - [x] Module availability affects navigation and mapped route access.
 - [x] Service Request runtime consumes configured statuses/transitions.
 - [x] Service Request events consume configured notification rules.
-- [x] Change/Release approval creation enforces enabled configured policies.
+- [x] Change approval creation enforces enabled configured policies.
 - [x] Unauthorized access/mutation is denied by server-side authorization.
 - [x] Mutations are CSRF-protected and audit writes are transactional.
 - [ ] CI passes on the final feature-branch head.
