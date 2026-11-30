@@ -38,7 +38,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Edit `.env` with a dedicated disposable development database and generated secrets. The Flask CLI loads `.env` through `python-dotenv`; production WSGI processes should receive settings from the operating-system service environment or an approved secret manager.
+Edit `.env` with a dedicated disposable development database and generated secrets. The `python run.py` entry point explicitly loads the repository-root `.env` through `python-dotenv` before importing application configuration; the Flask CLI also loads `.env` when `python-dotenv` is installed. Production WSGI processes should receive settings from the operating-system service environment or an approved secret manager.
 
 Generate local keys:
 
