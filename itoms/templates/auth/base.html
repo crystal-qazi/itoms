@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" data-bs-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#17324d">
+  <title>{% block title %}ITOMS Account{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='images/itoms-icon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/css/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+</head>
+<body class="auth-page">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+  <div class="auth-shell">
+    <header class="auth-header">
+      <a class="auth-brand" href="{{ url_for('auth.login') }}" aria-label="ITOMS sign in">
+        <span class="brand-mark" aria-hidden="true">I</span>
+        <span class="auth-brand-name">ITOMS</span>
+        <span class="auth-brand-divider" aria-hidden="true"></span>
+        <span class="auth-brand-caption">IT Operations Management System</span>
+      </a>
+    </header>
+    <main id="main-content" class="auth-main" tabindex="-1">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="auth-card-accent" aria-hidden="true"></div>
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ category if category in ['success','warning','danger','info'] else 'info' }} auth-alert" role="{{ 'alert' if category == 'danger' else 'status' }}" aria-live="{{ 'assertive' if category == 'danger' else 'polite' }}">{{ message }}</div>
+          {% endfor %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </section>
+      <p class="auth-security-note"><span class="auth-security-icon" aria-hidden="true">◆</span> Secure access for authorized personnel only</p>
+    </main>
+    <footer class="auth-footer">
+      <span>ITOMS · Internal Operations Platform</span>
+      <span>© {{ current_year|default(2026) }} ITOMS</span>
+    </footer>
+  </div>
+</body>
+</html>
