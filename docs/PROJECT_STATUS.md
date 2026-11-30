@@ -131,3 +131,12 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - No password policy, validation, authentication, or credential-handling behavior was changed.
 - Implementation commit: `456ddc0cf104a8a2e425819ad660834b9e85e15f` on `feature/itoms-foundation`.
 - Automated/browser verification has not been run in this task; verify by refreshing the change-password page and inspecting the two rendered input attributes.
+
+
+## Authentication form styling — 2026-11-30
+
+- Replaced the standalone, unstyled login and change-password HTML strings with reusable Flask/Jinja2 authentication templates. Both pages now load the project's local Bootstrap bundle styles and shared application design tokens, plus a dedicated responsive authentication stylesheet.
+- Added a consistent branded sign-in/password layout, accessible labels and focus states, responsive card layout, flash-message feedback, and password guidance. The forced first-login password rotation is presented as **Set your password**; the ordinary route is presented as **Change your password**.
+- Preserved existing route behavior, CSRF fields, username/password/OTP inputs, current/new password autocomplete hints, and the 12-character minimum. No authentication, password policy, or authorization logic was changed.
+- Added rendered-page regression tests for the login and forced password-set pages, including stylesheet and key form attributes.
+- Browser visual verification and automated test execution have not yet been performed in this task. The implementation is on `feature/itoms-foundation`; no application code was merged to `main`.
