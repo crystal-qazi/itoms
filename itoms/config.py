@@ -53,7 +53,10 @@ class Config:
     def validate(cls, config: dict) -> None:
         if not config.get("SECRET_KEY") and not config.get("TESTING"):
             raise RuntimeError("ITOMS_SECRET_KEY must be configured.")
-        if config.get("AUTH_BYPASS", False):
+        bypass_enabled = config.get("AUTH_BYPASS", False)
+        if not isinstance(bypass_enabled, bool):
+            raise RuntimeError("ITOMS_AUTH_BYPASS must be a boolean value (true or false).")
+        if bypass_enabled:
             if str(config.get("ENVIRONMENT", "")).strip().lower() != "development":
                 raise RuntimeError(
                     "ITOMS_AUTH_BYPASS may only be enabled when ITOMS_ENVIRONMENT=development."
