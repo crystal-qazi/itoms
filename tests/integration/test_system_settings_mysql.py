@@ -13,6 +13,25 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture()
+def mysql_app():
+    from itoms import create_app
+    from itoms.config import Config
+
+    class MySQLTestConfig(Config):
+        TESTING = True
+        SECRET_KEY = "mysql-integration-only"
+        DB_HOST = os.environ["ITOMS_DB_HOST"]
+        DB_PORT = int(os.environ.get("ITOMS_DB_PORT", "3306"))
+        DB_NAME = os.environ["ITOMS_DB_NAME"]
+        DB_USER = os.environ["ITOMS_DB_USER"]
+        DB_PASSWORD = os.environ["ITOMS_DB_PASSWORD"]
+
+    app = create_app(MySQLTestConfig)
+    with app.app_context():
+        yield app
+
+
+@pytest.fixture()
 def settings_admin(mysql_app):
     from itoms.db.connection import get_connection
 
@@ -28,16 +47,21 @@ def settings_admin(mysql_app):
         )
         employee_id = int(cur.lastrowid)
         cur.execute(
+            "INSERT INTO employees (employee_code,full_name,department_id) VALUES (%s,%s,%s)",
+            (f"APP-{suffix}", f"Settings Approver {suffix}", department_id),
+        )
+        approver_id = int(cur.lastrowid)
+        cur.execute(
             "INSERT INTO application_roles (role_name,description) VALUES (%s,%s)",
             (f"Settings Admin {suffix}", "Temporary System Settings integration role"),
         )
         role_id = int(cur.lastrowid)
-        cur.execute("SELECT permission_id FROM permissions WHERE permission_key=%s",
-                    ("system.settings.manage",))
-        permission = cur.fetchone()
-        assert permission, "System Settings migration must register its permission"
-        cur.execute("INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
-                    (role_id, int(permission[0])))
+        cur.execute("SELECT permission_id FROM permissions WHERE permission_key IN (%s,%s)",
+                    ("system.settings.manage", "approvals.create"))
+        permission_ids = [int(row[0]) for row in cur.fetchall()]
+        assert len(permission_ids) == 2, "System Settings and approval permission migrations must be applied"
+        cur.executemany("INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
+                        [(role_id, permission_id) for permission_id in permission_ids])
         cur.execute(
             """INSERT INTO employee_role_assignments
                (employee_id,role_id,scope_type,scope_reference,is_active)
@@ -53,17 +77,18 @@ def settings_admin(mysql_app):
         conn.close()
 
     data = {"suffix": suffix, "department_id": department_id,
-            "employee_id": employee_id, "role_id": role_id}
+            "employee_id": employee_id, "approver_id": approver_id, "role_id": role_id}
     yield data
 
     cleanup = get_connection()
     cursor = cleanup.cursor()
     try:
-        cursor.execute("SELECT category_id FROM system_categories WHERE created_by=%s", (employee_id,))
-        category_ids = [int(row[0]) for row in cursor.fetchall()]
-        if category_ids:
-            marks = ",".join(["%s"] * len(category_ids))
-            cursor.execute(f"DELETE FROM system_categories WHERE category_id IN ({marks})", tuple(category_ids))
+        cursor.execute(
+            "SELECT category_id FROM system_categories WHERE created_by=%s ORDER BY category_id DESC",
+            (employee_id,),
+        )
+        for category_row in cursor.fetchall():
+            cursor.execute("DELETE FROM system_categories WHERE category_id=%s", (int(category_row[0]),))
         cursor.execute("DELETE FROM system_workflow_transitions WHERE created_by=%s", (employee_id,))
         cursor.execute(
             "SELECT workflow_id FROM system_workflows WHERE created_by=%s", (employee_id,)
@@ -79,7 +104,7 @@ def settings_admin(mysql_app):
         cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (employee_id,))
         cursor.execute("DELETE FROM role_permissions WHERE role_id=%s", (role_id,))
         cursor.execute("DELETE FROM application_roles WHERE role_id=%s", (role_id,))
-        cursor.execute("DELETE FROM employees WHERE employee_id=%s", (employee_id,))
+        cursor.execute("DELETE FROM employees WHERE employee_id IN (%s,%s)", (employee_id, approver_id))
         cursor.execute("DELETE FROM departments WHERE department_id=%s", (department_id,))
         cleanup.commit()
     except Exception:
@@ -198,6 +223,24 @@ def test_module_switch_persists_and_controls_module_state(settings_admin):
     finally:
         update_module(actor_employee_id=actor, module_key="projects", is_enabled=True)
     assert module_is_enabled("projects") is True
+
+
+def test_enabled_change_approval_policy_is_enforced_by_approval_service(settings_admin):
+    from itoms.services.approvals import ApprovalError, create_approval
+    from itoms.services.system_settings import save_approval_policy
+
+    actor = settings_admin["employee_id"]
+    save_approval_policy(
+        actor_employee_id=actor, module_key="changes", request_type="CHANGE",
+        policy_name="Two approvers required", is_enabled=True, min_approvers=2,
+        max_approvers=2, sequential=True,
+    )
+    with pytest.raises(ApprovalError, match="requires 2 to 2 approvers"):
+        create_approval(
+            actor_employee_id=actor, request_type="CHANGE",
+            resource_type="change", resource_id=settings_admin["suffix"],
+            approver_employee_ids=[settings_admin["approver_id"]],
+        )
 
 
 def test_non_admin_cannot_change_module_configuration(settings_admin):
