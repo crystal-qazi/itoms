@@ -570,3 +570,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Feature-branch commits: `32b4ceb2b5e0bcb39324f418ee59710948c6e75b` (root route), `8085a53cf6241aa5a180d27a753355b2e35c7cdf` (regression tests), `bd8cb0dacc8951cc591ee446bd818575c3f695b1` (status documentation). Latest known feature head: `bd8cb0dacc8951cc591ee446bd818575c3f695b1`.
 - **Verification status:** Automated tests/CI and local browser behavior have not yet been run or confirmed in this task. User must set `ITOMS_AUTH_BYPASS=false` (or remove the setting) in the local, untracked `.env` and restart Flask to turn off any currently enabled local bypass. No credentials or secrets were changed or committed.
 - No application code was merged to `main`; the existing branch/integration restrictions remain unchanged.
+
+
+## 2026-11-30 — Fix change-password autocomplete warnings
+
+- User reported browser console warnings that the current and new password inputs on `/auth/change-password` lacked `autocomplete` attributes.
+- Updated `itoms/web/auth.py`: current password uses `autocomplete="current-password"`; new password uses `autocomplete="new-password"`. No authentication or password-policy behavior was changed.
+- Feature-branch implementation commit: `456ddc0cf104a8a2e425819ad660834b9e85e15f`; feature-branch status documentation commit: `072204c04a8711f512f344d0edfcc3c40222d5d4`.
+- **Verification:** Code was inspected after the edit for exact markup replacement; automated tests and browser refresh have not been run in this task. Local browser confirmation remains pending.
+- No application code was merged to `main`.
