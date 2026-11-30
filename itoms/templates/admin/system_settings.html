@@ -1,0 +1,147 @@
+{% extends 'base.html' %}
+{% block title %}System Settings · ITOMS{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <p class="eyebrow">ADMINISTRATION</p>
+    <h1>System Settings</h1>
+    <p class="text-secondary mb-0">Configure module availability, shared taxonomies, workflows, notification routing and approval policy.</p>
+  </div>
+  <span class="status-pill"><span></span> Administrative configuration</span>
+</div>
+
+<nav class="settings-section-nav mt-4" aria-label="System settings sections">
+  <a href="#modules">Modules</a><a href="#categories">Categories</a><a href="#workflows">Workflows</a>
+  <a href="#notifications">Notifications</a><a href="#approvals">Approvals</a><a href="#permissions">Permissions</a>
+</nav>
+
+<section class="panel-card mt-4" id="modules">
+  <div class="panel-heading"><h2>Module configuration</h2><p>Disable only when the module is not in active use. Core platform services cannot be disabled.</p></div>
+  <div class="table-responsive mt-3">
+    <table class="table align-middle">
+      <thead><tr><th scope="col">Module</th><th scope="col">Description</th><th scope="col">Availability</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+      {% for module in modules %}
+        <tr>
+          <td><strong>{{ module.module_name }}</strong><div class="small text-secondary"><code>{{ module.module_key }}</code></div></td>
+          <td>{{ module.description or '—' }}</td>
+          <td>{% if module.is_enabled %}<span class="badge text-bg-success">Enabled</span>{% else %}<span class="badge text-bg-secondary">Disabled</span>{% endif %}{% if module.is_core %}<span class="badge text-bg-info ms-1">Core</span>{% endif %}</td>
+          <td>
+            {% if not module.is_core %}
+            <form method="post" action="{{ url_for('system_settings.module_enabled', module_key=module.module_key) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+              <input type="hidden" name="is_enabled" value="{{ '0' if module.is_enabled else '1' }}">
+              <button class="btn btn-sm {{ 'btn-outline-danger' if module.is_enabled else 'btn-outline-primary' }}" type="submit">{{ 'Disable' if module.is_enabled else 'Enable' }}</button>
+            </form>
+            {% else %}<span class="text-secondary small">Protected</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="4" class="text-secondary">No modules are registered.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel-card mt-4" id="categories">
+  <div class="panel-heading"><h2>Categories and subcategories</h2><p>Shared module-scoped taxonomy. Existing module-owned category records are preserved.</p></div>
+  <form method="post" action="{{ url_for('system_settings.category_create') }}" class="row g-3 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-4"><label class="form-label" for="category-module">Module</label><select class="form-select" id="category-module" name="module_key" required>{% for module in modules %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="category-name">Category name</label><input class="form-control" id="category-name" name="category_name" maxlength="120" required></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="category-parent">Parent category (optional)</label><select class="form-select" id="category-parent" name="parent_category_id"><option value="">Top-level category</option>{% for category in categories if category.is_active %}<option value="{{ category.category_id }}">{{ category.module_key }} · {{ category.category_name }}</option>{% endfor %}</select></div>
+    <div class="col-12"><label class="form-label" for="category-description">Description</label><input class="form-control" id="category-description" name="description" maxlength="500"></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Add category</button></div>
+  </form>
+  <div class="table-responsive mt-3">
+    <table class="table align-middle"><thead><tr><th scope="col">Module</th><th scope="col">Category</th><th scope="col">Parent</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead><tbody>
+    {% for category in categories %}<tr><td>{{ category.module_key }}</td><td>{{ category.category_name }}</td><td>{{ category.parent_name or '—' }}</td><td>{{ 'Active' if category.is_active else 'Inactive' }}</td><td><form method="post" action="{{ url_for('system_settings.category_active', category_id=category.category_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="is_active" value="{{ '0' if category.is_active else '1' }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Deactivate' if category.is_active else 'Activate' }}</button></form></td></tr>
+    {% else %}<tr><td colspan="5" class="text-secondary">No categories configured yet.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</section>
+
+<section class="panel-card mt-4" id="workflows">
+  <div class="panel-heading"><h2>Workflow configuration</h2><p>Create workflows, define status states and add allowed transitions. Each new workflow starts with an Open initial status.</p></div>
+  <form method="post" action="{{ url_for('system_settings.workflow_create') }}" class="row g-3 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-3"><label class="form-label" for="workflow-module">Module</label><select class="form-select" id="workflow-module" name="module_key" required>{% for module in modules %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="workflow-key">Workflow key</label><input class="form-control" id="workflow-key" name="workflow_key" maxlength="100" required></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="workflow-name">Workflow name</label><input class="form-control" id="workflow-name" name="workflow_name" maxlength="150" required></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="workflow-description">Description</label><input class="form-control" id="workflow-description" name="description" maxlength="500"></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Create workflow</button></div>
+  </form>
+  <hr>
+  <h3 class="h6">Add status</h3>
+  <form method="post" action="{{ url_for('system_settings.workflow_status_create') }}" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-3"><label class="form-label" for="status-workflow">Workflow</label><select class="form-select" id="status-workflow" name="workflow_id" required>{% for workflow in workflows %}<option value="{{ workflow.workflow_id }}">{{ workflow.module_key }} · {{ workflow.workflow_name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label" for="status-key">Status key</label><input class="form-control" id="status-key" name="status_key" maxlength="80" required></div>
+    <div class="col-6 col-md-2"><label class="form-label" for="status-label">Label</label><input class="form-control" id="status-label" name="status_label" maxlength="120" required></div>
+    <div class="col-6 col-md-2"><label class="form-label" for="status-order">Sort order</label><input class="form-control" id="status-order" name="sort_order" type="number" min="0" max="999" value="100" required></div>
+    <div class="col-6 col-md-3 d-flex align-items-end gap-3 pb-2"><div class="form-check"><input class="form-check-input" type="checkbox" id="status-initial" name="is_initial" value="1"><label class="form-check-label" for="status-initial">Initial</label></div><div class="form-check"><input class="form-check-input" type="checkbox" id="status-final" name="is_final" value="1"><label class="form-check-label" for="status-final">Final</label></div></div>
+    <div class="col-12"><button class="btn btn-outline-primary" type="submit">Add status</button></div>
+  </form>
+  <h3 class="h6 mt-4">Add transition</h3>
+  <form method="post" action="{{ url_for('system_settings.workflow_transition_create') }}" class="row g-3">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-3"><label class="form-label" for="transition-workflow">Workflow</label><select class="form-select" id="transition-workflow" name="workflow_id" required>{% for workflow in workflows if workflow.is_enabled %}<option value="{{ workflow.workflow_id }}">{{ workflow.module_key }} · {{ workflow.workflow_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="transition-from">From status</label><select class="form-select" id="transition-from" name="from_status_id" required>{% for status in statuses if status.is_active %}<option value="{{ status.status_id }}">{{ status.workflow_name }} · {{ status.status_label }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="transition-to">To status</label><select class="form-select" id="transition-to" name="to_status_id" required>{% for status in statuses if status.is_active %}<option value="{{ status.status_id }}">{{ status.workflow_name }} · {{ status.status_label }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="transition-action">Action key</label><input class="form-control" id="transition-action" name="action_key" maxlength="100" required></div>
+    <div class="col-12"><button class="btn btn-outline-primary" type="submit">Add transition</button></div>
+  </form>
+  <div class="table-responsive mt-4"><table class="table align-middle"><thead><tr><th scope="col">Module / workflow</th><th scope="col">Statuses</th><th scope="col">Transitions</th><th scope="col">State</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for workflow in workflows %}<tr><td>{{ workflow.module_key }} · {{ workflow.workflow_name }}<div class="small text-secondary"><code>{{ workflow.workflow_key }}</code></div></td><td>{{ workflow.status_count }}</td><td>{{ workflow.transition_count }}</td><td>{{ 'Enabled' if workflow.is_enabled else 'Disabled' }}</td><td><form method="post" action="{{ url_for('system_settings.workflow_enabled', workflow_id=workflow.workflow_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="is_enabled" value="{{ '0' if workflow.is_enabled else '1' }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Disable' if workflow.is_enabled else 'Enable' }}</button></form></td></tr>
+  {% else %}<tr><td colspan="5" class="text-secondary">No workflows configured yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Workflow</th><th scope="col">Status</th><th scope="col">Type</th><th scope="col">Active</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for status in statuses %}<tr><td>{{ status.workflow_name }}</td><td>{{ status.status_label }} <code>{{ status.status_key }}</code></td><td>{% if status.is_initial %}Initial{% endif %}{% if status.is_final %} Final{% endif %}</td><td>{{ 'Yes' if status.is_active else 'No' }}</td><td>{% if not status.is_initial %}<form method="post" action="{{ url_for('system_settings.workflow_status_active', status_id=status.status_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="is_active" value="{{ '0' if status.is_active else '1' }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Deactivate' if status.is_active else 'Activate' }}</button></form>{% else %}<span class="text-secondary small">Initial protected</span>{% endif %}</td></tr>{% else %}<tr><td colspan="5" class="text-secondary">No statuses configured yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+  <div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Workflow</th><th scope="col">Transition</th><th scope="col">Action key</th><th scope="col">State</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for transition in transitions %}<tr><td>{{ transition.workflow_name }}</td><td>{{ transition.from_label }} → {{ transition.to_label }}</td><td><code>{{ transition.action_key }}</code></td><td>{{ 'Active' if transition.is_active else 'Inactive' }}</td><td><form method="post" action="{{ url_for('system_settings.workflow_transition_active', transition_id=transition.transition_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="is_active" value="{{ '0' if transition.is_active else '1' }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Deactivate' if transition.is_active else 'Activate' }}</button></form></td></tr>{% else %}<tr><td colspan="5" class="text-secondary">No transitions configured yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel-card mt-4" id="notifications">
+  <div class="panel-heading"><h2>Notification rules</h2><p>Define module events, recipients and delivery channels. Email delivery remains subject to approved SMTP operations.</p></div>
+  <form method="post" action="{{ url_for('system_settings.notification_rule_create') }}" class="row g-3 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-key">Rule key</label><input class="form-control" id="rule-key" name="rule_key" maxlength="100" required></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-module">Module</label><select class="form-select" id="rule-module" name="module_key" required>{% for module in modules %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-event">Event key</label><input class="form-control" id="rule-event" name="event_key" maxlength="120" required></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-recipient">Recipient</label><select class="form-select" id="rule-recipient" name="recipient_type" required><option>REQUESTER</option><option>ASSIGNEE</option><option>TEAM</option><option>ROLE</option><option>EMPLOYEE</option></select></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-reference">Recipient reference</label><input class="form-control" id="rule-reference" name="recipient_reference" maxlength="255" aria-describedby="rule-reference-help"><div id="rule-reference-help" class="form-text">Required for TEAM, ROLE and EMPLOYEE (numeric ID).</div></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-channel">Channel</label><select class="form-select" id="rule-channel" name="channel"><option value="IN_APP">In-app</option><option value="EMAIL">Email</option></select></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Create notification rule</button></div>
+  </form>
+  <div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th scope="col">Rule</th><th scope="col">Event</th><th scope="col">Recipient</th><th scope="col">Channel</th><th scope="col">State</th><th scope="col">Action</th></tr></thead><tbody>
+  {% for rule in notification_rules %}<tr><td>{{ rule.rule_key }}<div class="small text-secondary">{{ rule.module_name }}</div></td><td><code>{{ rule.event_key }}</code></td><td>{{ rule.recipient_type }}{% if rule.recipient_reference %} · {{ rule.recipient_reference }}{% endif %}</td><td>{{ rule.channel }}</td><td>{{ 'Enabled' if rule.is_enabled else 'Disabled' }}</td><td><form method="post" action="{{ url_for('system_settings.notification_rule_enabled', rule_id=rule.rule_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token_value }}"><input type="hidden" name="is_enabled" value="{{ '0' if rule.is_enabled else '1' }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{{ 'Disable' if rule.is_enabled else 'Enable' }}</button></form></td></tr>
+  {% else %}<tr><td colspan="6" class="text-secondary">No notification rules configured yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel-card mt-4" id="approvals">
+  <div class="panel-heading"><h2>Approval policies</h2><p>Configure supported sequential approval policy defaults. Self-approval is always prohibited; Admin configuration does not require a second administrator.</p></div>
+  <form method="post" action="{{ url_for('system_settings.approval_policy_save') }}" class="row g-3 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-3"><label class="form-label" for="approval-module">Module</label><select class="form-select" id="approval-module" name="module_key" required>{% for module in modules %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="approval-type">Request type</label><input class="form-control" id="approval-type" name="request_type" maxlength="80" required></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="approval-name">Policy name</label><input class="form-control" id="approval-name" name="policy_name" maxlength="150" required></div>
+    <div class="col-6 col-md-1"><label class="form-label" for="approval-min">Min</label><input class="form-control" id="approval-min" name="min_approvers" type="number" min="1" max="10" value="1" required></div>
+    <div class="col-6 col-md-1"><label class="form-label" for="approval-max">Max</label><input class="form-control" id="approval-max" name="max_approvers" type="number" min="1" max="10" value="1" required></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="approval-role">Approver role (optional)</label><select class="form-select" id="approval-role" name="approver_role_id"><option value="">Any authorized approver</option>{% for role in roles %}<option value="{{ role.role_id }}">{{ role.role_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 d-flex flex-wrap gap-4"><div class="form-check"><input class="form-check-input" type="checkbox" id="approval-enabled" name="is_enabled" value="1"><label class="form-check-label" for="approval-enabled">Enable policy</label></div><div class="form-check"><input class="form-check-input" type="checkbox" id="approval-sequential" name="sequential" value="1" checked><label class="form-check-label" for="approval-sequential">Sequential approvals</label></div><span class="text-secondary small align-self-center">Self-approval is disabled by policy.</span></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">Save approval policy</button></div>
+  </form>
+  <div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th scope="col">Policy</th><th scope="col">Request type</th><th scope="col">Approvers</th><th scope="col">Mode</th><th scope="col">Approver role</th><th scope="col">State</th></tr></thead><tbody>
+  {% for policy in approval_policies %}<tr><td>{{ policy.policy_name }}<div class="small text-secondary">{{ policy.module_name }}</div></td><td><code>{{ policy.request_type }}</code></td><td>{{ policy.min_approvers }}–{{ policy.max_approvers }}</td><td>{{ 'Sequential' if policy.sequential else 'Parallel' }}</td><td>{{ policy.approver_role_name or 'Not restricted to a role' }}</td><td>{{ 'Enabled' if policy.is_enabled else 'Disabled' }}</td></tr>{% else %}<tr><td colspan="6" class="text-secondary">No approval policies configured yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="panel-card mt-4" id="permissions">
+  <div class="panel-heading"><h2>Permissions and access control</h2><p>System Settings uses the existing role and permission engine. There is no parallel role model.</p></div>
+  <p class="mb-2">Required permission: <code>{{ permission_key }}</code></p>
+  <p class="text-secondary small">Grant this permission only to the intended administrator role using the existing Role Permissions screen. All settings routes and mutations re-check authorization on the server.</p>
+  <a class="btn btn-outline-primary" href="{{ url_for('role_permissions.index') }}">Open Role Permissions</a>
+</section>
+{% endblock %}
