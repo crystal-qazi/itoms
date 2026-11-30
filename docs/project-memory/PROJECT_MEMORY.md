@@ -499,3 +499,16 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - GitHub commit: f18f63fc4af34128f135b78db65459bff2f7fb94. The updated file was fetched back from GitHub and verified; its blob SHA is de8136df7a63e697dfba281b0b758381930bede9.
 - No other application files or database records were changed. No merge to main and no force-push were performed. The implementation remains on feature/itoms-foundation.
 - Verification limitation: GitHub file content was checked, but this environment did not execute the user's Windows virtual environment. User should pull the branch and run python -m py_compile run.py, then python run.py; successful application startup still depends on valid local .env secrets and MySQL connectivity.
+
+## 13. Local development demo-data seeder (2026-11-30)
+
+- User approved the complete starter-data scope: departments, teams, employees, user accounts/roles, and Service Requests.
+- Added `itoms/services/demo_seed.py` and registered the explicit Flask CLI command `flask --app itoms seed-demo-data --confirm` on `feature/itoms-foundation`.
+- The command is guarded by `ITOMS_ENVIRONMENT=development`, configured `ITOMS_DB_NAME=itoms_dev`, a live `SELECT DATABASE()` confirmation, and the expected 44 applied migrations. It uses a transaction and rolls back on error.
+- Intended synthetic dataset: 4 departments, 8 teams, 16 employees, disabled demo accounts, 3 narrowly permissioned roles with OWN/TEAM scopes, 6 categories, 20 sample service requests, plus comments and activity.
+- Demo accounts are inserted with `account_status='DISABLED'`, `must_change_password=TRUE`, `mfa_enabled=FALSE`, and a deliberately unusable password marker. The seeder does not create an administrator or change an existing non-disabled account.
+- Updated `docs/development/DATABASE_SETUP.md` with the local-only command and restrictions.
+- Feature-branch commits: `0d50f3aaefc7e106224422c76c3722e8c9993796` (seeder), `714b8467d58f90abcd6a9e44afe5ab9c0fa1b42a` (CLI), `08d7d26a21b9af8329489bf72a86a127e9b35090` (setup guide).
+- **Not yet verified:** Python tests, static checks, GitHub Actions, and execution against the user's local MySQL. The assistant cannot connect to the user's Windows MySQL instance from this chat. Do not claim records have already been inserted.
+- **Pending:** validate the implementation with CI and local test database; then the user can pull the feature branch and execute the command locally. No changes were merged to `main`; no production/shared database was touched.
+
