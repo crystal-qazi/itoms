@@ -80,3 +80,8 @@ Configuration changes write to the existing `audit_events` table with actor, eve
 - MySQL integration tests cover category hierarchy and audit, workflow status/transition persistence, Service Request runtime workflow enforcement, notification event routing, approval policy enforcement, module activation and non-admin denial.
 - CI must verify Python compilation, full pytest, security checks, all MySQL migrations twice, and MySQL integration tests.
 - Manual browser, keyboard-only, screen-reader, responsive and WCAG 2.2 AA checks remain a separate release gate and must not be claimed from automated tests alone.
+
+A manual QA pass (functional journeys, responsive viewports, keyboard-only checks and
+Lighthouse accessibility audits) was executed on 2026-12-01; results, defects found and
+fixes are recorded in `SYSTEM_SETTINGS_VALIDATION_2026-12-01.md`. Screen-reader testing
+remains blocked in the QA environment and is still an open acceptance item.
