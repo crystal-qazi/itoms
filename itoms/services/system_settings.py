@@ -488,6 +488,8 @@ def create_notification_rule(*, actor_employee_id: int, rule_key: str, module_ke
         raise SystemSettingsError("Team, role and employee recipients require a reference.")
     if recipient in {"REQUESTER", "ASSIGNEE"} and reference:
         raise SystemSettingsError("Requester and assignee recipients do not accept a reference.")
+    if recipient in {"TEAM", "ROLE", "EMPLOYEE"}:
+        reference = str(_positive_id(reference, "Recipient reference"))
     conn, cur = _transaction()
     try:
         _authorized(cur, actor_employee_id)
@@ -561,6 +563,8 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
                          approver_role_id: int | None = None) -> int:
     module = _identifier(module_key, "Module key")
     request_key = _identifier(request_type, "Request type", 80)
+    if (module, request_key) not in {("changes", "change"), ("releases", "release")}:
+        raise SystemSettingsError("Approval policies are currently supported for Change and Release Management only.")
     name = _text(policy_name, "Policy name", 150)
     try:
         minimum = int(min_approvers)
