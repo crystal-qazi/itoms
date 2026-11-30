@@ -374,8 +374,8 @@ def test_service_request_uses_admin_configured_workflow(settings_admin):
     try:
         cur.execute(
             """INSERT INTO service_requests
-               (request_number,title,description,requester_employee_id,created_by)
-               VALUES (%s,%s,%s,%s,%s)""",
+               (request_number,title,description,priority,requester_employee_id,created_by)
+               VALUES (%s,%s,%s,'MEDIUM',%s,%s)""",
             (f"SR-SET-{suffix}", "Settings workflow test", "Dynamic workflow test", actor, actor),
         )
         request_id = int(cur.lastrowid)
