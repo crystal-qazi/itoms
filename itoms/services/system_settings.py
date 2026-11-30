@@ -323,11 +323,13 @@ def create_workflow_status(*, actor_employee_id: int, workflow_id: int, status_k
     conn, cur = _transaction()
     try:
         _authorized(cur, actor_employee_id)
-        cur.execute("SELECT workflow_key FROM system_workflows WHERE workflow_id=%s AND is_enabled=TRUE FOR UPDATE",
+        cur.execute("SELECT module_key,workflow_key FROM system_workflows WHERE workflow_id=%s AND is_enabled=TRUE FOR UPDATE",
                     (workflow_id,))
         workflow = cur.fetchone()
         if not workflow:
             raise SystemSettingsError("Workflow does not exist or is disabled.")
+        if workflow["module_key"] == "service_requests" and workflow["workflow_key"] == "service_request" and len(key) > 40:
+            raise SystemSettingsError("Service Request status keys must be 40 characters or fewer.")
         if is_initial:
             cur.execute("SELECT 1 FROM system_workflow_statuses WHERE workflow_id=%s AND is_initial=TRUE AND is_active=TRUE",
                         (workflow_id,))
