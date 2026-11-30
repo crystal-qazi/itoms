@@ -81,7 +81,7 @@ Existing authorization tests remain part of the repository suite; the bypass doe
 
 ## 6. Test results and evidence
 
-**Not yet executed in a local Python/MySQL environment by the implementation agent.** The available GitHub file-editing connection can commit source but cannot execute the user's Windows virtual environment or connect to the user's development MySQL instance. Therefore no passing test count is claimed.
+**GitHub Actions Python quality job passed** on implementation head `6a66fd4ce529da0f038a522f153228cf82a5ba29`: Python compile check passed; the full pytest suite reported **206 passed, 69 skipped**; dependency/security audit passed. Run: [46377458547](https://github.com/crystal-qazi/itoms/actions/runs/46377458547). The separate MySQL 8.4 migration/integration job was still in progress when this report revision was prepared. The CI suite runs on GitHub-hosted Linux, not the user's Windows virtual environment.
 
 Required verification on the user's development environment:
 
@@ -97,7 +97,7 @@ Then verify manually with the real configured development employee:
 - With bypass enabled, access from a non-loopback interface is rejected.
 - Production startup with bypass enabled fails configuration validation.
 
-**Completion gate:** Do not mark this task complete until the focused tests and full suite pass and both bypass-enabled and bypass-disabled flows have been exercised against the development database.
+**Completion gate:** The automated Python test suite has passed in CI for both bypass configuration paths covered by regression tests. Do not mark this task complete until the MySQL CI job finishes successfully and the bypass-enabled and bypass-disabled flows are manually exercised against the user's development database with a real configured employee/account and scope assignments.
 
 ## 7. Remaining authentication work
 
