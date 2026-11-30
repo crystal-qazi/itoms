@@ -12,7 +12,8 @@ from itoms.services.documents import (
     set_file_type_allowlist, upload_document, upload_document_version,
     create_document_share, revoke_document_share, download_document,
     list_document_versions, download_document_version, restore_document_version,
-    archive_document, permanently_delete_document,
+    archive_document, permanently_delete_document, list_document_folders,
+    create_document_folder, set_document_folder_access,
 )
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/documents")
@@ -28,6 +29,7 @@ def _valid_csrf() -> bool:
 @login_required
 def index():
     items = list_documents(employee_id=g.employee_id)
+    folders = list_document_folders(employee_id=g.employee_id)
     can_manage_types = has_permission(g.employee_id, "document.allowlist.manage")
     allowed_types = []
     if can_manage_types:
@@ -41,6 +43,8 @@ def index():
                   for item in items},
         can_upload=has_permission(g.employee_id, "document.upload"),
         can_manage_types=can_manage_types, allowed_types=allowed_types,
+        folders=folders,
+        can_create_root_folder=has_permission(g.employee_id, "document.folder.create"),
         csrf_token_value=session.get("csrf_token", ""),
     )
 
@@ -59,6 +63,7 @@ def upload():
             actor_employee_id=g.employee_id, filename=uploaded.filename or "",
             content=uploaded.read(10 * 1024 * 1024 + 1),
             classification=request.form.get("classification", "INTERNAL").upper(),
+            folder_id=int(request.form["folder_id"]) if request.form.get("folder_id", "").strip() else None,
         )
         if result["scan_status"] == "CLEAN":
             flash("Document uploaded and cleared by Trend Micro.", "success")
@@ -66,6 +71,46 @@ def upload():
             flash("Document is quarantined because the antivirus scan did not confirm CLEAN.", "warning")
     except DocumentError as exc:
         flash(str(exc), "danger")
+    return redirect(url_for("documents.index"))
+
+
+
+
+@documents_bp.post("/folders")
+@login_required
+def folder_create():
+    if not _valid_csrf():
+        return "Invalid request token", 400
+    try:
+        parent_value = request.form.get("parent_folder_id", "").strip()
+        parent_folder_id = int(parent_value) if parent_value else None
+        create_document_folder(
+            actor_employee_id=g.employee_id,
+            folder_name=request.form.get("folder_name", ""),
+            parent_folder_id=parent_folder_id,
+        )
+        flash("Document folder created.", "success")
+    except (DocumentError, ValueError, TypeError) as exc:
+        flash(str(exc) or "Invalid folder details.", "danger")
+    return redirect(url_for("documents.index"))
+
+
+@documents_bp.post("/folders/<int:folder_id>/access")
+@login_required
+def folder_access(folder_id: int):
+    if not _valid_csrf():
+        return "Invalid request token", 400
+    try:
+        target_employee_id = int(request.form.get("employee_id", ""))
+        requested_level = request.form.get("access_level", "").upper()
+        access_level = None if requested_level == "REVOKE" else requested_level
+        set_document_folder_access(
+            actor_employee_id=g.employee_id, folder_id=folder_id,
+            employee_id=target_employee_id, access_level=access_level,
+        )
+        flash("Folder access updated.", "success")
+    except (DocumentError, ValueError, TypeError) as exc:
+        flash(str(exc) or "Invalid folder access details.", "danger")
     return redirect(url_for("documents.index"))
 
 

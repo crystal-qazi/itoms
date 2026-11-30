@@ -10,8 +10,17 @@
 - SHA-256 integrity is checked again before download.
 - Trend Micro ICAP scanning is fail-closed. Only ICAP 204 is accepted as CLEAN. Scanner unavailability, timeout, malformed response or non-204 verdict leaves the file QUARANTINED; quarantined content cannot be downloaded.
 - Configure `ITOMS_DOCUMENT_STORAGE_ROOT`, `ITOMS_TREND_MICRO_ICAP_HOST`, `ITOMS_TREND_MICRO_ICAP_PORT`, `ITOMS_TREND_MICRO_ICAP_SERVICE` and `ITOMS_TREND_MICRO_ICAP_TIMEOUT`. Without scanner configuration, uploads remain quarantined.
-- Metadata read, download, upload, version, share, archive, allowlist administration and deletion are separate permissions.
+- Metadata read, download, upload, version, share, archive, allowlist administration and deletion are separate permissions. Folder creation requires `document.folder.create`; folder owners and employees with inherited MANAGE access administer folder ACLs.
 - Downloads use attachment disposition, `nosniff` and private no-store cache headers.
+
+## Folder structure and access control
+
+- Folders are employee-owned and may contain subfolders. A child folder inherits the same owner as its parent; moving or reparenting folders is not exposed.
+- Folder ACL levels are READ, UPLOAD and MANAGE. Levels are hierarchical: UPLOAD includes READ, and MANAGE includes UPLOAD and READ. Grants on a parent folder are inherited by every descendant.
+- Folder owners have implicit MANAGE access throughout their folder tree. Only an owner or an employee with inherited MANAGE access can create child folders or grant/change/revoke ACL entries.
+- Root-folder creation requires the explicit `document.folder.create` permission. Folder uploads require inherited UPLOAD or MANAGE access; unfiled uploads continue to require `document.upload`.
+- Folder ACLs are checked server-side for listing, document metadata visibility, downloads, historical-version downloads and uploads. Revoking an inherited grant removes access to descendants. Folder access grants/revocations and folder creation are audited.
+- Folder ACLs do not grant version-management, archive, sharing, or permanent-delete rights; those continue to require their separate document permissions and approval gates.
 
 ## Versions and sharing
 
@@ -30,4 +39,4 @@
 
 ## Remaining document work
 
-Automated retention policies and scheduled archival, inline preview, folder/subfolder management, shared folders, advanced search, comments/replies/@mentions, and approval-request UI integration remain future work. Retention is manual and there is no inline preview. Run `flask --app itoms documents-retry-pending-deletions --batch-size 25` under the dedicated service identity to retry blocked PENDING_DELETE cleanup; supervise the command and alert on repeated failures.
+Automated retention policies and scheduled archival, inline preview, shared-folder discovery beyond employee ACLs, advanced search, comments/replies/@mentions, and approval-request UI integration remain future work. Folder/subfolder creation and inherited folder ACLs are implemented. Retention is manual and there is no inline preview. Run `flask --app itoms documents-retry-pending-deletions --batch-size 25` under the dedicated service identity to retry blocked PENDING_DELETE cleanup; supervise the command and alert on repeated failures.

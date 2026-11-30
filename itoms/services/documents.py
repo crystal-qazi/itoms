@@ -214,12 +214,14 @@ def set_file_type_allowlist(
 
 def upload_document(
     *, actor_employee_id: int, filename: str, content: bytes,
-    classification: str = "INTERNAL",
+    classification: str = "INTERNAL", folder_id: int | None = None,
 ) -> dict:
-    # Fast fail avoids spending scanner resources for unauthorized callers;
-    # the authoritative check is repeated under the write transaction.
-    if not has_permission(actor_employee_id, "document.upload"):
+    # Folder uploads are authorized by inherited folder ACLs; unfiled uploads
+    # retain the standalone document.upload permission requirement.
+    if folder_id is None and not has_permission(actor_employee_id, "document.upload"):
         raise DocumentError("Not authorized to upload documents.")
+    if folder_id is not None and (type(folder_id) is not int or folder_id <= 0):
+        raise DocumentError("Document folder was not found.")
     if classification not in CLASSIFICATIONS:
         raise DocumentError("Invalid document classification.")
     if not isinstance(content, bytes) or not content or len(content) > MAX_FILE_BYTES:
@@ -244,10 +246,13 @@ def upload_document(
     conn = get_connection()
     cur = conn.cursor()
     try:
-        if not has_permission_in_transaction(
-            cur, actor_employee_id, "document.upload", None
-        ):
-            raise DocumentError("Not authorized to upload documents.")
+        if folder_id is None:
+            if not has_permission_in_transaction(
+                cur, actor_employee_id, "document.upload", None
+            ):
+                raise DocumentError("Not authorized to upload documents.")
+        else:
+            _require_folder_access(cur, actor_employee_id, folder_id, "UPLOAD")
         cur.execute(
             """SELECT 1 FROM document_file_type_allowlist
                WHERE extension=%s AND mime_type=%s AND is_active=TRUE FOR UPDATE""",
@@ -274,10 +279,10 @@ def upload_document(
             """INSERT INTO managed_files
                (opaque_id,original_filename,storage_key,detected_mime_type,
                 file_size_bytes,sha256_checksum,classification,scan_status,
-                lifecycle_status,uploaded_by)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
+                lifecycle_status,uploaded_by,folder_id)
+               VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)""",
             (opaque_id, raw_name, storage_key, mime_type, len(content), checksum,
-             classification, scan_status, lifecycle, actor_employee_id),
+             classification, scan_status, lifecycle, actor_employee_id, folder_id),
         )
         file_id = int(cur.lastrowid)
         cur.execute(
@@ -323,30 +328,45 @@ def list_documents(*, employee_id: int) -> list[dict]:
         cur.execute(
             """SELECT f.file_id,f.opaque_id,f.original_filename,f.detected_mime_type,
                       f.file_size_bytes,f.classification,f.scan_status,f.lifecycle_status,
-                      f.uploaded_by,f.created_at,
+                      f.uploaded_by,f.folder_id,df.folder_name,f.created_at,
                       EXISTS(SELECT 1 FROM managed_file_shares s
                              WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
                                AND s.permission='DOWNLOAD' AND s.revoked_at IS NULL
                                AND s.expires_at>UTC_TIMESTAMP()) AS shared_download
-               FROM managed_files f ORDER BY f.created_at DESC,f.file_id DESC LIMIT 500""",
+               FROM managed_files f
+               LEFT JOIN document_folders df ON df.folder_id=f.folder_id
+               ORDER BY f.created_at DESC,f.file_id DESC LIMIT 500""",
             (employee_id,),
         )
         rows = cur.fetchall()
     finally:
         cur.close()
         conn.close()
+    folder_access = {
+        item["folder_id"]: item["access_level"]
+        for item in list_document_folders(employee_id=employee_id)
+    }
     visible = []
     for row in rows:
         context = ResourceContext(
             owner_employee_id=row["uploaded_by"], resource_type="document",
             resource_id=str(row["file_id"]),
         )
-        can_read = has_permission(employee_id, "document.read", context) or bool(row["shared_download"])
+        folder_level = folder_access.get(row["folder_id"])
+        can_read = (
+            has_permission(employee_id, "document.read", context)
+            or bool(row["shared_download"])
+            or folder_level in {"READ", "UPLOAD", "MANAGE"}
+        )
         if can_read:
             row["can_download"] = (
                 row["scan_status"] == "CLEAN"
                 and row["lifecycle_status"] == "ACTIVE"
-                and (bool(row["shared_download"]) or has_permission(employee_id, "document.download", context))
+                and (
+                    bool(row["shared_download"])
+                    or folder_level in {"READ", "UPLOAD", "MANAGE"}
+                    or has_permission(employee_id, "document.download", context)
+                )
             )
             row["can_share"] = has_permission(employee_id, "document.share", context)
             row["can_version"] = has_permission(employee_id, "document.version.manage", context)
@@ -376,7 +396,7 @@ def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, st
     try:
         cur.execute(
             """SELECT f.original_filename,f.storage_key,f.detected_mime_type,f.sha256_checksum,
-                      f.scan_status,f.lifecycle_status,f.uploaded_by,
+                      f.scan_status,f.lifecycle_status,f.uploaded_by,f.folder_id,
                       EXISTS(SELECT 1 FROM managed_file_shares s
                              WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
                                AND s.permission='DOWNLOAD' AND s.revoked_at IS NULL
@@ -394,7 +414,10 @@ def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, st
         owner_employee_id=row["uploaded_by"], resource_type="document",
         resource_id=str(file_id),
     )
-    if not row["shared_download"] and not has_permission(employee_id, "document.download", context):
+    folder_level = _folder_access_level_for_employee(employee_id, row["folder_id"])
+    if (not row["shared_download"]
+            and folder_level not in {"READ", "UPLOAD", "MANAGE"}
+            and not has_permission(employee_id, "document.download", context)):
         raise DocumentError("Document was not found.")
     if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document is unavailable until a clean scan and active lifecycle are confirmed.")
@@ -413,7 +436,7 @@ def download_document_version(
     cur = conn.cursor(dictionary=True)
     try:
         cur.execute(
-            """SELECT f.original_filename,f.lifecycle_status,f.uploaded_by,
+            """SELECT f.original_filename,f.lifecycle_status,f.uploaded_by,f.folder_id,
                       v.storage_key,v.sha256_checksum,v.detected_mime_type,v.scan_status,
                       EXISTS(SELECT 1 FROM managed_file_shares s
                              WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
@@ -434,7 +457,10 @@ def download_document_version(
         owner_employee_id=row["uploaded_by"], resource_type="document",
         resource_id=str(file_id),
     )
-    if not row["shared_download"] and not has_permission(employee_id, "document.download", context):
+    folder_level = _folder_access_level_for_employee(employee_id, row["folder_id"])
+    if (not row["shared_download"]
+            and folder_level not in {"READ", "UPLOAD", "MANAGE"}
+            and not has_permission(employee_id, "document.download", context)):
         raise DocumentError("Document version was not found.")
     if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document version is unavailable until a clean scan and active lifecycle are confirmed.")
@@ -850,7 +876,7 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
     cur = conn.cursor(dictionary=True)
     try:
         cur.execute(
-            """SELECT f.uploaded_by,f.lifecycle_status,
+            """SELECT f.uploaded_by,f.lifecycle_status,f.folder_id,
                       EXISTS(SELECT 1 FROM managed_file_shares s
                              WHERE s.file_id=f.file_id AND s.shared_with_employee_id=%s
                                AND s.permission='DOWNLOAD' AND s.revoked_at IS NULL
@@ -866,11 +892,15 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
             resource_id=str(file_id),
         )
         shared_download = bool(owner["shared_download"])
-        if not shared_download and not has_permission(employee_id, "document.read", context):
+        folder_level = _folder_access_level_for_employee(employee_id, owner["folder_id"])
+        folder_read = folder_level in {"READ", "UPLOAD", "MANAGE"}
+        if (not shared_download and not folder_read
+                and not has_permission(employee_id, "document.read", context)):
             raise DocumentError("Document was not found.")
         can_download = (
             owner["lifecycle_status"] == "ACTIVE"
-            and (shared_download or has_permission(employee_id, "document.download", context))
+            and (shared_download or folder_read
+                 or has_permission(employee_id, "document.download", context))
         )
         can_restore = (
             owner["lifecycle_status"] == "ACTIVE"
@@ -1154,3 +1184,226 @@ def retry_pending_document_deletions(*, batch_size: int = 25) -> dict[str, int]:
             conn.close()
 
     return {"completed": completed, "failed": failed, "skipped": skipped}
+
+
+FOLDER_ACCESS_LEVELS = {"READ": 1, "UPLOAD": 2, "MANAGE": 3}
+
+
+def _folder_access_level(cur, employee_id: int, folder_id: int) -> str | None:
+    """Resolve the strongest inherited folder grant, including owner management."""
+    cur.execute(
+        """WITH RECURSIVE ancestors AS (
+               SELECT folder_id,parent_folder_id,owner_employee_id
+               FROM document_folders WHERE folder_id=%s
+               UNION ALL
+               SELECT parent.folder_id,parent.parent_folder_id,parent.owner_employee_id
+               FROM document_folders parent
+               JOIN ancestors child ON child.parent_folder_id=parent.folder_id
+           )
+           SELECT a.owner_employee_id,acl.access_level
+           FROM ancestors a
+           LEFT JOIN document_folder_access acl
+             ON acl.folder_id=a.folder_id AND acl.employee_id=%s""",
+        (folder_id, employee_id),
+    )
+    rows = cur.fetchall()
+    if not rows:
+        return None
+    if any(int(row[0]) == employee_id for row in rows):
+        return "MANAGE"
+    levels = [row[1] for row in rows if row[1] in FOLDER_ACCESS_LEVELS]
+    return max(levels, key=FOLDER_ACCESS_LEVELS.get) if levels else None
+
+
+def _require_folder_access(cur, employee_id: int, folder_id: int, required: str) -> str:
+    """Require an inherited folder ACL level; never trust a client-supplied owner."""
+    if required not in FOLDER_ACCESS_LEVELS:
+        raise DocumentError("Invalid document folder permission.")
+    level = _folder_access_level(cur, employee_id, folder_id)
+    if level is None or FOLDER_ACCESS_LEVELS[level] < FOLDER_ACCESS_LEVELS[required]:
+        raise DocumentError("Document folder was not found or access was denied.")
+    return level
+
+
+def _folder_access_level_for_employee(employee_id: int, folder_id: int | None) -> str | None:
+    if folder_id is None:
+        return None
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        return _folder_access_level(cur, employee_id, int(folder_id))
+    finally:
+        cur.close()
+        conn.close()
+
+
+def list_document_folders(*, employee_id: int) -> list[dict]:
+    """List only folders visible through ownership or inherited folder ACLs."""
+    conn = get_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute(
+            """SELECT f.folder_id,f.parent_folder_id,f.folder_name,f.owner_employee_id,
+                      e.full_name AS owner_name,acl.access_level AS direct_access
+               FROM document_folders f
+               JOIN employees e ON e.employee_id=f.owner_employee_id
+               LEFT JOIN document_folder_access acl
+                 ON acl.folder_id=f.folder_id AND acl.employee_id=%s
+               ORDER BY f.folder_name,f.folder_id LIMIT 2000""",
+            (employee_id,),
+        )
+        rows = cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+    by_id = {int(row["folder_id"]): row for row in rows}
+    visible = []
+    for row in rows:
+        current = row
+        depth = 0
+        level = None
+        visited = set()
+        while current and int(current["folder_id"]) not in visited:
+            folder_key = int(current["folder_id"])
+            visited.add(folder_key)
+            if int(current["owner_employee_id"]) == employee_id:
+                level = "MANAGE"
+                break
+            direct = current.get("direct_access")
+            if direct in FOLDER_ACCESS_LEVELS and (
+                level is None or FOLDER_ACCESS_LEVELS[direct] > FOLDER_ACCESS_LEVELS[level]
+            ):
+                level = direct
+            parent_id = current["parent_folder_id"]
+            current = by_id.get(int(parent_id)) if parent_id is not None else None
+            depth += 1
+        if level:
+            item = dict(row)
+            item["access_level"] = level
+            item["depth"] = depth
+            item["can_manage"] = level == "MANAGE"
+            visible.append(item)
+    return visible
+
+
+def create_document_folder(
+    *, actor_employee_id: int, folder_name: str, parent_folder_id: int | None = None,
+) -> int:
+    """Create a root folder with the create permission or a child under MANAGE access."""
+    name = (folder_name or "").strip()
+    if (not name or len(name) > 120 or name in {".", ".."}
+            or any(ord(char) < 32 or ord(char) == 127 for char in name)
+            or "/" in name or "\\\\" in name):
+        raise DocumentError("Folder name must be 1–120 characters and cannot contain path separators.")
+    if parent_folder_id is not None and (
+        type(parent_folder_id) is not int or parent_folder_id <= 0
+    ):
+        raise DocumentError("Parent folder was not found.")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        if parent_folder_id is None:
+            if not has_permission_in_transaction(
+                cur, actor_employee_id, "document.folder.create", None,
+            ):
+                raise DocumentError("Not authorized to create a root document folder.")
+            owner_employee_id = actor_employee_id
+        else:
+            cur.execute(
+                "SELECT owner_employee_id FROM document_folders WHERE folder_id=%s FOR UPDATE",
+                (parent_folder_id,),
+            )
+            parent = cur.fetchone()
+            if not parent:
+                raise DocumentError("Parent folder was not found.")
+            _require_folder_access(cur, actor_employee_id, parent_folder_id, "MANAGE")
+            owner_employee_id = int(parent[0])
+
+        cur.execute(
+            """INSERT INTO document_folders
+               (parent_folder_id,folder_name,owner_employee_id,created_by)
+               VALUES (%s,%s,%s,%s)""",
+            (parent_folder_id, name, owner_employee_id, actor_employee_id),
+        )
+        folder_id = int(cur.lastrowid)
+        cur.execute(
+            """INSERT INTO audit_events
+               (actor_employee_id,event_key,target_type,target_id,outcome,details)
+               VALUES (%s,'DOCUMENT_FOLDER_CREATED','document_folder',%s,'SUCCESS',
+                       JSON_OBJECT('parent_folder_id',%s,'folder_name',%s))""",
+            (actor_employee_id, str(folder_id), parent_folder_id, name),
+        )
+        conn.commit()
+        return folder_id
+    except Exception as exc:
+        conn.rollback()
+        if getattr(exc, "errno", None) == 1062:
+            raise DocumentError("A folder with this name already exists at that level.") from None
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def set_document_folder_access(
+    *, actor_employee_id: int, folder_id: int, employee_id: int,
+    access_level: str | None,
+) -> None:
+    """Grant, change or revoke an employee's inherited folder access."""
+    if (type(folder_id) is not int or folder_id <= 0
+            or type(employee_id) is not int or employee_id <= 0):
+        raise DocumentError("Document folder or employee was not found.")
+    if access_level not in {None, "READ", "UPLOAD", "MANAGE"}:
+        raise DocumentError("Folder access must be READ, UPLOAD, MANAGE or REVOKE.")
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "SELECT owner_employee_id FROM document_folders WHERE folder_id=%s FOR UPDATE",
+            (folder_id,),
+        )
+        folder = cur.fetchone()
+        if not folder:
+            raise DocumentError("Document folder was not found.")
+        _require_folder_access(cur, actor_employee_id, folder_id, "MANAGE")
+        if int(folder[0]) == employee_id:
+            raise DocumentError("The folder owner already has full management access.")
+        cur.execute(
+            "SELECT is_active FROM employees WHERE employee_id=%s FOR UPDATE",
+            (employee_id,),
+        )
+        target = cur.fetchone()
+        if not target or not target[0]:
+            raise DocumentError("Target employee is inactive or unavailable.")
+        if access_level is None:
+            cur.execute(
+                "DELETE FROM document_folder_access WHERE folder_id=%s AND employee_id=%s",
+                (folder_id, employee_id),
+            )
+            event_key = "DOCUMENT_FOLDER_ACCESS_REVOKED"
+        else:
+            cur.execute(
+                """INSERT INTO document_folder_access
+                   (folder_id,employee_id,access_level,granted_by)
+                   VALUES (%s,%s,%s,%s)
+                   ON DUPLICATE KEY UPDATE access_level=VALUES(access_level),
+                     granted_by=VALUES(granted_by),updated_at=UTC_TIMESTAMP()""",
+                (folder_id, employee_id, access_level, actor_employee_id),
+            )
+            event_key = "DOCUMENT_FOLDER_ACCESS_GRANTED"
+        cur.execute(
+            """INSERT INTO audit_events
+               (actor_employee_id,event_key,target_type,target_id,outcome,details)
+               VALUES (%s,%s,'document_folder',%s,'SUCCESS',
+                       JSON_OBJECT('employee_id',%s,'access_level',%s))""",
+            (actor_employee_id, event_key, str(folder_id), employee_id, access_level),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()

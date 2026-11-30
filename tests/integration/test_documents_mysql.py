@@ -53,7 +53,8 @@ def document_fixture(monkeypatch):
         )
         role_id = int(cursor.lastrowid)
         for key in ("document.upload", "document.read", "document.download", "document.allowlist.manage",
-                    "document.share", "document.version.manage", "document.archive", "document.delete"):
+                    "document.share", "document.version.manage", "document.archive", "document.delete",
+                    "document.folder.create"):
             cursor.execute("SELECT permission_id FROM permissions WHERE permission_key=%s", (key,))
             permission = cursor.fetchone()
             assert permission, f"{key} must be seeded by migrations"
@@ -76,13 +77,18 @@ def document_fixture(monkeypatch):
         lambda _content: {"status": "CLEAN", "details": "Integration scanner verdict: CLEAN"},
     )
     data = {"employee_id": employee_id, "department_id": department_id, "role_id": role_id,
-            "suffix": suffix, "storage": storage}
+            "suffix": suffix, "storage": storage, "extra_employee_ids": []}
     yield data
 
     cleanup = get_connection()
     cursor = cleanup.cursor()
     try:
-        cursor.execute("SELECT file_id FROM managed_files WHERE uploaded_by=%s", (employee_id,))
+        cleanup_employee_ids = [employee_id, *data["extra_employee_ids"]]
+        employee_marks = ",".join(["%s"] * len(cleanup_employee_ids))
+        cursor.execute(
+            f"SELECT file_id FROM managed_files WHERE uploaded_by IN ({employee_marks})",
+            tuple(cleanup_employee_ids),
+        )
         file_ids = [int(row[0]) for row in cursor.fetchall()]
         for file_id in file_ids:
             cursor.execute("DELETE FROM managed_file_shares WHERE file_id=%s", (file_id,))
@@ -111,8 +117,24 @@ def document_fixture(monkeypatch):
                 f"DELETE FROM approval_requests WHERE approval_request_id IN ({approval_marks})",
                 approval_params,
             )
-        cursor.execute("DELETE FROM employees WHERE employee_code=%s", (f"DOC-R-{suffix}",))
+        cursor.execute(
+            "SELECT folder_id FROM document_folders WHERE owner_employee_id=%s",
+            (employee_id,),
+        )
+        folder_ids = [int(row[0]) for row in cursor.fetchall()]
+        if folder_ids:
+            folder_marks = ",".join(["%s"] * len(folder_ids))
+            cursor.execute(
+                f"DELETE FROM document_folder_access WHERE folder_id IN ({folder_marks})",
+                tuple(folder_ids),
+            )
+            cursor.execute(
+                f"DELETE FROM document_folders WHERE folder_id IN ({folder_marks})",
+                tuple(folder_ids),
+            )
         cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (employee_id,))
+        for extra_employee_id in data["extra_employee_ids"]:
+            cursor.execute("DELETE FROM employees WHERE employee_id=%s", (extra_employee_id,))
         cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (employee_id,))
         cursor.execute("DELETE FROM role_permissions WHERE role_id=%s", (role_id,))
         cursor.execute("DELETE FROM application_roles WHERE role_id=%s", (role_id,))
@@ -422,3 +444,70 @@ def test_pending_delete_worker_retries_failed_filesystem_cleanup(document_fixtur
         connection.close()
 
     assert list((Path(document_fixture["storage"]) / "files").iterdir()) == []
+
+
+def test_folder_acl_inherits_to_subfolders_and_controls_upload_download(document_fixture):
+    from itoms.db.connection import get_connection
+    from itoms.services import documents
+
+    owner_id = document_fixture["employee_id"]
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """INSERT INTO employees (employee_code,full_name,department_id,is_active)
+               VALUES (%s,%s,%s,TRUE)""",
+            (f"DOC-F-{document_fixture['suffix']}", "Folder ACL Recipient", document_fixture["department_id"]),
+        )
+        recipient_id = int(cursor.lastrowid)
+        connection.commit()
+        document_fixture["extra_employee_ids"].append(recipient_id)
+    finally:
+        cursor.close()
+        connection.close()
+
+    root_id = documents.create_document_folder(
+        actor_employee_id=owner_id, folder_name="Controlled Library",
+    )
+    child_id = documents.create_document_folder(
+        actor_employee_id=owner_id, folder_name="Operations", parent_folder_id=root_id,
+    )
+    documents.set_document_folder_access(
+        actor_employee_id=owner_id, folder_id=root_id,
+        employee_id=recipient_id, access_level="READ",
+    )
+    visible = documents.list_document_folders(employee_id=recipient_id)
+    assert {item["folder_id"] for item in visible} == {root_id, child_id}
+    assert next(item for item in visible if item["folder_id"] == child_id)["access_level"] == "READ"
+
+    with pytest.raises(documents.DocumentError, match="access was denied"):
+        documents.create_document_folder(
+            actor_employee_id=recipient_id, folder_name="Not Allowed", parent_folder_id=root_id,
+        )
+
+    documents.set_document_folder_access(
+        actor_employee_id=owner_id, folder_id=root_id,
+        employee_id=recipient_id, access_level="UPLOAD",
+    )
+    uploaded = documents.upload_document(
+        actor_employee_id=recipient_id, filename="folder-report.pdf",
+        content=b"%PDF-1.7 folder ACL integration fixture",
+        classification="INTERNAL", folder_id=child_id,
+    )
+    assert uploaded["scan_status"] == "CLEAN"
+    visible_docs = documents.list_documents(employee_id=recipient_id)
+    assert any(item["file_id"] == uploaded["file_id"] for item in visible_docs)
+    content, filename, mime_type = documents.download_document(
+        employee_id=recipient_id, file_id=uploaded["file_id"],
+    )
+    assert content.startswith(b"%PDF-")
+    assert filename == "folder-report.pdf"
+    assert mime_type == "application/pdf"
+
+    documents.set_document_folder_access(
+        actor_employee_id=owner_id, folder_id=root_id,
+        employee_id=recipient_id, access_level=None,
+    )
+    assert documents.list_document_folders(employee_id=recipient_id) == []
+    with pytest.raises(documents.DocumentError, match="not found"):
+        documents.download_document(employee_id=recipient_id, file_id=uploaded["file_id"])
