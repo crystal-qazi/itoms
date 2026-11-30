@@ -124,7 +124,7 @@
   <div class="panel-heading"><h2>Approval policies</h2><p>Configure supported sequential approval policy defaults. Self-approval is always prohibited; Admin configuration does not require a second administrator.</p></div>
   <form method="post" action="{{ url_for('system_settings.approval_policy_save') }}" class="row g-3 mt-1">
     <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
-    <div class="col-12 col-md-3"><label class="form-label" for="approval-module">Module</label><select class="form-select" id="approval-module" name="module_key" required>{% for module in modules %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="approval-module">Module</label><select class="form-select" id="approval-module" name="module_key" required>{% for module in modules if module.module_key in ['changes', 'releases'] %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
     <div class="col-12 col-md-2"><label class="form-label" for="approval-type">Request type</label><input class="form-control" id="approval-type" name="request_type" maxlength="80" required></div>
     <div class="col-12 col-md-3"><label class="form-label" for="approval-name">Policy name</label><input class="form-control" id="approval-name" name="policy_name" maxlength="150" required></div>
     <div class="col-6 col-md-1"><label class="form-label" for="approval-min">Min</label><input class="form-control" id="approval-min" name="min_approvers" type="number" min="1" max="10" value="1" required></div>
