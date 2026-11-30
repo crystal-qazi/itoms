@@ -676,7 +676,7 @@ def list_workflow_configuration(*, module_key: str, workflow_key: str) -> dict[s
         )
         statuses = cur.fetchall()
         cur.execute(
-            """SELECT t.from_status_id,t.to_status_id,t.action_key
+            """SELECT t.transition_id,t.from_status_id,t.to_status_id,t.action_key
                FROM system_workflow_transitions t
                JOIN system_workflow_statuses fs ON fs.status_id=t.from_status_id AND fs.is_active=TRUE
                JOIN system_workflow_statuses ts ON ts.status_id=t.to_status_id AND ts.is_active=TRUE
