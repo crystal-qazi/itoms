@@ -253,6 +253,14 @@ def transition_change(*, actor_employee_id: int, change_id: int, new_status: str
                 )
                 if not cur.fetchone():
                     raise ChangeError("Every change approver must be active and belong to the change department.")
+            from itoms.services.approvals import ApprovalError, enforce_configured_approval_policy
+            try:
+                enforce_configured_approval_policy(
+                    cur, module_key="changes", request_type="CHANGE",
+                    approver_employee_ids=approvers,
+                )
+            except ApprovalError as exc:
+                raise ChangeError(str(exc)) from None
             cur.execute(
                 """INSERT INTO approval_requests
                    (request_type,resource_type,resource_id,requested_by,request_reason)
