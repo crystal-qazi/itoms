@@ -157,7 +157,7 @@ def update_module(*, actor_employee_id: int, module_key: str, is_enabled: bool) 
                 (is_enabled, actor_employee_id, module_key),
             )
             _audit(cur, actor_employee_id, "SYSTEM_MODULE_UPDATED", "system_module",
-                   module_key, {"is_enabled": is_enabled})
+                   module_key, {"old_is_enabled": bool(row["is_enabled"]), "new_is_enabled": is_enabled})
         conn.commit()
         return changed
     except Exception:
@@ -230,7 +230,7 @@ def set_category_active(*, actor_employee_id: int, category_id: int, is_active: 
             cur.execute("UPDATE system_categories SET is_active=%s,updated_by=%s WHERE category_id=%s",
                         (is_active, actor_employee_id, category_id))
             _audit(cur, actor_employee_id, "SYSTEM_CATEGORY_STATUS_CHANGED", "system_category",
-                   str(category_id), {"is_active": is_active, "category_name": row["category_name"]})
+                   str(category_id), {"category_name": row["category_name"], "old_is_active": bool(row["is_active"]), "new_is_active": is_active})
         conn.commit()
         return changed
     except Exception:
@@ -296,7 +296,7 @@ def set_workflow_enabled(*, actor_employee_id: int, workflow_id: int, is_enabled
             cur.execute("UPDATE system_workflows SET is_enabled=%s,updated_by=%s WHERE workflow_id=%s",
                         (is_enabled, actor_employee_id, workflow_id))
             _audit(cur, actor_employee_id, "SYSTEM_WORKFLOW_STATUS_CHANGED", "system_workflow",
-                   str(workflow_id), {"is_enabled": is_enabled, "workflow_key": row["workflow_key"]})
+                   str(workflow_id), {"workflow_key": row["workflow_key"], "old_is_enabled": bool(row["is_enabled"]), "new_is_enabled": is_enabled})
         conn.commit()
         return changed
     except Exception:
@@ -385,7 +385,7 @@ def set_workflow_status_active(*, actor_employee_id: int, status_id: int, is_act
             cur.execute("UPDATE system_workflow_statuses SET is_active=%s WHERE status_id=%s",
                         (is_active, status_id))
             _audit(cur, actor_employee_id, "SYSTEM_WORKFLOW_STATUS_CHANGED", "system_workflow_status",
-                   str(status_id), {"status_key": row["status_key"], "is_active": is_active})
+                   str(status_id), {"status_key": row["status_key"], "old_is_active": bool(row["is_active"]), "new_is_active": is_active})
         conn.commit()
         return changed
     except Exception:
@@ -464,7 +464,7 @@ def set_transition_active(*, actor_employee_id: int, transition_id: int, is_acti
                         (is_active, transition_id))
             _audit(cur, actor_employee_id, "SYSTEM_WORKFLOW_TRANSITION_CHANGED",
                    "system_workflow_transition", str(transition_id),
-                   {"action_key": row["action_key"], "is_active": is_active})
+                   {"action_key": row["action_key"], "old_is_active": bool(row["is_active"]), "new_is_active": is_active})
         conn.commit()
         return changed
     except Exception:
@@ -548,7 +548,7 @@ def set_notification_rule_enabled(*, actor_employee_id: int, rule_id: int, is_en
                         (is_enabled, actor_employee_id, rule_id))
             _audit(cur, actor_employee_id, "SYSTEM_NOTIFICATION_RULE_CHANGED",
                    "system_notification_rule", str(rule_id),
-                   {"rule_key": row["rule_key"], "is_enabled": is_enabled})
+                   {"rule_key": row["rule_key"], "old_is_enabled": bool(row["is_enabled"]), "new_is_enabled": is_enabled})
         conn.commit()
         return changed
     except Exception:
@@ -588,6 +588,23 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
             if not cur.fetchone():
                 raise SystemSettingsError("Approver role does not exist or is inactive.")
         cur.execute(
+            """SELECT policy_name,is_enabled,min_approvers,max_approvers,sequential,
+                      allow_self_approval,approver_role_id
+               FROM system_approval_policies
+               WHERE module_key=%s AND request_type=%s FOR UPDATE""",
+            (module, request_key),
+        )
+        old_policy = cur.fetchone()
+        old_values = None if not old_policy else {
+            "policy_name": old_policy["policy_name"],
+            "is_enabled": bool(old_policy["is_enabled"]),
+            "min_approvers": int(old_policy["min_approvers"]),
+            "max_approvers": int(old_policy["max_approvers"]),
+            "sequential": bool(old_policy["sequential"]),
+            "allow_self_approval": bool(old_policy["allow_self_approval"]),
+            "approver_role_id": old_policy["approver_role_id"],
+        }
+        cur.execute(
             """INSERT INTO system_approval_policies
                (module_key,request_type,policy_name,is_enabled,min_approvers,max_approvers,
                 sequential,allow_self_approval,approver_role_id,created_by,updated_by)
@@ -604,9 +621,11 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
         policy_id = int(cur.fetchone()["policy_id"])
         _audit(cur, actor_employee_id, "SYSTEM_APPROVAL_POLICY_SAVED", "system_approval_policy",
                str(policy_id), {"module_key": module, "request_type": request_key,
-                                "is_enabled": is_enabled, "min_approvers": minimum,
-                                "max_approvers": maximum, "sequential": sequential,
-                                "allow_self_approval": False, "approver_role_id": role_id})
+                                "old_values": old_values,
+                                "new_values": {"policy_name": name, "is_enabled": is_enabled,
+                                               "min_approvers": minimum, "max_approvers": maximum,
+                                               "sequential": sequential, "allow_self_approval": False,
+                                               "approver_role_id": role_id}})
         conn.commit()
         return policy_id
     except Exception:
