@@ -135,7 +135,7 @@ Laragon alternative: use the Laragon MySQL backup menu, or run the same `mysqldu
 
 ## 10. Optional local demo data
 
-The repository includes an explicit, opt-in starter-data command for an individual developer's local `itoms_dev` database. Do not run it against shared, staging, or production environments. The command refuses to run unless `ITOMS_ENVIRONMENT=development`, `ITOMS_DB_NAME=itoms_dev`, the live connection confirms the selected schema is `itoms_dev`, and all 44 migrations are applied.
+The repository includes an explicit, opt-in starter-data command for an individual developer's local `itoms_dev` database. Do not run it against shared, staging, or production environments. The command refuses to run unless `ITOMS_ENVIRONMENT=development`, `ITOMS_DB_NAME=itoms_dev`, the configured MySQL host is loopback-only, the live connection confirms the selected schema is `itoms_dev`, and all 44 migrations are applied.
 
 From the repository root in Windows CMD:
 
