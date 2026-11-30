@@ -1,5 +1,7 @@
 """ITOMS application package."""
-from flask import Flask, g, session, request, redirect, url_for, send_from_directory
+import ipaddress
+import secrets
+from flask import Flask, g, session, request, redirect, url_for, send_from_directory, abort, current_app
 
 from itoms.config import Config
 from itoms.logging_config import configure_logging
@@ -16,7 +18,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     config_class.validate(app.config)
     app.config.setdefault("SESSION_COOKIE_HTTPONLY", True)
     app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
-    app.config.setdefault("SESSION_COOKIE_SECURE", not app.config.get("TESTING", False))
+    app.config.setdefault("SESSION_COOKIE_SECURE", (not app.config.get("TESTING", False) and app.config.get("ENVIRONMENT") != "development"))
     app.config.setdefault("PERMANENT_SESSION_LIFETIME", 3600)
     app.config.setdefault("MAX_CONTENT_LENGTH", 1024 * 1024)
     configure_logging(app.config.get("LOG_LEVEL", "INFO"))
@@ -33,6 +35,43 @@ def create_app(config_class: type[Config] = Config) -> Flask:
 
     @app.before_request
     def validate_server_session():
+        if current_app.config.get("AUTH_BYPASS", False):
+            # Do not trust a cookie, query parameter, forwarded header or DEBUG flag
+            # to select the actor. Every request must originate from loopback and
+            # the identity is re-resolved from the database.
+            try:
+                remote = ipaddress.ip_address(request.remote_addr or "")
+            except ValueError:
+                abort(403)
+            if not remote.is_loopback:
+                abort(403)
+            from itoms.services.development_auth import (
+                DevelopmentIdentityError, load_development_identity,
+            )
+            try:
+                identity = load_development_identity(
+                    current_app.config["AUTH_BYPASS_EMPLOYEE_ID"]
+                )
+            except DevelopmentIdentityError:
+                current_app.logger.exception("Configured development identity is unavailable.")
+                abort(503, description="Configured development identity is unavailable.")
+            g.account_id = identity.account_id
+            g.employee_id = identity.employee_id
+            g.mfa_enabled = True
+            g.auth_bypass = True
+            session["account_id"] = identity.account_id
+            session["must_change_password"] = False
+            session["mfa_setup_required"] = False
+            session.setdefault("csrf_token", secrets.token_urlsafe(32))
+            from itoms.services.audit import record_event
+            record_event(
+                actor_employee_id=identity.employee_id,
+                event_key="DEVELOPMENT_AUTH_BYPASS",
+                outcome="SUCCESS",
+                details={"endpoint": request.endpoint or "unknown"},
+            )
+            return
+
         token = session.get("server_session_token")
         if not token:
             g.account_id = None
