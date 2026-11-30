@@ -61,10 +61,9 @@ Other modules can consume rules through the same table and recipient semantics a
 
 ## Approval policies
 
-Approval policies are currently supported by the sequential approval engine for:
+Approval policies are currently supported by the sequential approval engine for Change Management only:
 
 - Module `changes`, request type `CHANGE`
-- Module `releases`, request type `RELEASE`
 
 Policies support enable/disable, minimum/maximum approver counts (1–10), and an optional active approver role. The current engine is sequential-only. Self-approval is always prohibited and is forced false in the database; no second-Admin approval is imposed for System Settings changes.
 
