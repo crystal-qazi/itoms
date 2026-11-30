@@ -14,6 +14,8 @@ class FakeCursor:
         self.statements.append((statement, params))
 
     def fetchone(self):
+        if self.statements and "FROM system_approval_policies" in self.statements[-1][0]:
+            return None
         return next(self.rows)
 
     def close(self):
