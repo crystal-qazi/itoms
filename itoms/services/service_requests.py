@@ -922,12 +922,49 @@ def assign_request(
         conn.close()
 
 
+def list_request_status_options() -> list[dict]:
+    """Return configured Service Request statuses, falling back to the original lifecycle."""
+    conn = get_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute(
+            """SELECT workflow_id FROM system_workflows
+               WHERE module_key='service_requests' AND workflow_key='service_request'
+                 AND is_enabled=TRUE"""
+        )
+        workflow = cur.fetchone()
+        if not workflow:
+            return [
+                {"status_key": key, "status_label": key.replace("_", " ").title()}
+                for key in TRANSITIONS
+            ]
+        cur.execute(
+            """SELECT status_key,status_label,is_initial,is_final
+               FROM system_workflow_statuses
+               WHERE workflow_id=%s AND is_active=TRUE
+               ORDER BY sort_order,status_label""",
+            (workflow["workflow_id"],),
+        )
+        return [
+            {"status_key": row["status_key"].upper(), "status_label": row["status_label"],
+             "is_initial": bool(row["is_initial"]), "is_final": bool(row["is_final"])}
+            for row in cur.fetchall()
+        ]
+    finally:
+        cur.close()
+        conn.close()
+
+
 def transition_request(
     *, actor_employee_id: int, request_id: int, new_status: str,
     resolution_notes: str = "", pending_reason: str = "",
 ) -> None:
     """Move a request through the basic handling lifecycle and record closure details."""
-    if new_status not in TRANSITIONS:
+    if not isinstance(new_status, str):
+        raise ServiceRequestError("Invalid service request status.")
+    new_status = new_status.strip().upper()
+    if (not new_status or len(new_status) > 40
+            or not new_status.replace("_", "").replace("-", "").isalnum()):
         raise ServiceRequestError("Invalid service request status.")
     notes = (resolution_notes or "").strip()
     hold_reason = (pending_reason or "").strip()
@@ -964,17 +1001,57 @@ def transition_request(
             hold_reason if new_status == "ON_HOLD"
             else (None if old_status == "ON_HOLD" else current_pending_reason)
         )
-        if new_status not in TRANSITIONS[old_status]:
-            raise ServiceRequestError(f"Cannot move a service request from {old_status} to {new_status}.")
+        cur.execute(
+            """SELECT workflow_id FROM system_workflows
+               WHERE module_key='service_requests' AND workflow_key='service_request'
+                 AND is_enabled=TRUE"""
+        )
+        configured_workflow = cur.fetchone()
+        if configured_workflow:
+            workflow_id = configured_workflow[0]
+            cur.execute(
+                """SELECT status_id,status_key,is_final FROM system_workflow_statuses
+                   WHERE workflow_id=%s AND is_active=TRUE""",
+                (workflow_id,),
+            )
+            configured_statuses = cur.fetchall()
+            status_by_key = {
+                str(row[1]).upper(): {"id": int(row[0]), "is_final": bool(row[2])}
+                for row in configured_statuses
+            }
+            if old_status.upper() not in status_by_key or new_status not in status_by_key:
+                raise ServiceRequestError("The current or requested status is not active in the configured workflow.")
+            cur.execute(
+                """SELECT fs.status_key,ts.status_key
+                   FROM system_workflow_transitions t
+                   JOIN system_workflow_statuses fs ON fs.status_id=t.from_status_id AND fs.is_active=TRUE
+                   JOIN system_workflow_statuses ts ON ts.status_id=t.to_status_id AND ts.is_active=TRUE
+                   WHERE t.workflow_id=%s AND t.is_active=TRUE""",
+                (workflow_id,),
+            )
+            allowed_transitions = {
+                (str(row[0]).upper(), str(row[1]).upper()) for row in cur.fetchall()
+            }
+            if (old_status.upper(), new_status) not in allowed_transitions:
+                raise ServiceRequestError(f"Cannot move a service request from {old_status} to {new_status}.")
+            is_final_status = status_by_key[new_status]["is_final"]
+        else:
+            if old_status not in TRANSITIONS or new_status not in TRANSITIONS:
+                raise ServiceRequestError("Invalid service request status.")
+            if new_status not in TRANSITIONS[old_status]:
+                raise ServiceRequestError(f"Cannot move a service request from {old_status} to {new_status}.")
+            is_final_status = new_status in {"COMPLETED", "CANCELLED"}
+        if is_final_status and new_status != "CANCELLED" and not notes:
+            raise ServiceRequestError("Resolution notes are required to complete a service request.")
         cur.execute(
             """UPDATE service_requests
                SET status=%s,pending_reason=%s,
-                   resolution_notes=CASE WHEN %s='COMPLETED' THEN %s ELSE resolution_notes END,
-                   completed_at=CASE WHEN %s='COMPLETED' THEN UTC_TIMESTAMP() ELSE completed_at END,
+                   resolution_notes=CASE WHEN %s=1 THEN %s ELSE resolution_notes END,
+                   completed_at=CASE WHEN %s=1 THEN UTC_TIMESTAMP() ELSE completed_at END,
                    cancelled_at=CASE WHEN %s='CANCELLED' THEN UTC_TIMESTAMP() ELSE cancelled_at END
                WHERE request_id=%s""",
-            (new_status, next_pending_reason, new_status, notes or None,
-             new_status, new_status, request_id),
+            (new_status, next_pending_reason, int(is_final_status), notes or None,
+             int(is_final_status), new_status, request_id),
         )
         cur.execute(
             """INSERT INTO service_request_activity
