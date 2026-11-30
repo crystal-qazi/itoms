@@ -51,3 +51,83 @@ def test_auth_bypass_accepts_explicit_development_configuration():
         "TESTING": True, "AUTH_BYPASS": True, "ENVIRONMENT": "development",
         "AUTH_BYPASS_EMPLOYEE_ID": 42,
     })
+
+
+def test_antivirus_scan_is_enabled_by_default():
+    assert Config.DOCUMENT_ANTIVIRUS_SCAN is True
+
+
+@pytest.mark.parametrize("value,expected", [
+    ("true", True), ("TRUE", True), ("1", True), ("yes", True), ("on", True),
+    ("false", False), ("0", False), ("no", False), ("off", False), ("", False),
+])
+def test_antivirus_scan_env_parsing(monkeypatch, value, expected):
+    from itoms.config import _env_bool
+    monkeypatch.setenv("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", value)
+    assert _env_bool("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", True) is expected
+    assert _env_bool("ITOMS_DOCUMENT_ANTIVIRUS_SCAN_MISSING", True) is True
+
+
+def test_antivirus_scan_invalid_value_raises(monkeypatch):
+    from itoms.config import _env_bool
+    monkeypatch.setenv("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", "maybe")
+    with pytest.raises(RuntimeError, match="must be a boolean"):
+        _env_bool("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", True)
+
+
+def test_antivirus_scan_non_boolean_config_is_refused():
+    with pytest.raises(RuntimeError, match="ITOMS_DOCUMENT_ANTIVIRUS_SCAN"):
+        Config.validate({"TESTING": True, "DOCUMENT_ANTIVIRUS_SCAN": "false"})
+
+
+@pytest.mark.parametrize("environment", ["production", "staging", "unspecified", "", "develop"])
+def test_antivirus_scan_bypass_refused_outside_exact_development(environment):
+    with pytest.raises(RuntimeError, match="ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false"):
+        Config.validate({
+            "TESTING": True, "DOCUMENT_ANTIVIRUS_SCAN": False, "ENVIRONMENT": environment,
+        })
+
+
+def test_antivirus_scan_bypass_accepted_in_development():
+    Config.validate({
+        "TESTING": True, "DOCUMENT_ANTIVIRUS_SCAN": False, "ENVIRONMENT": "DEVELOPMENT",
+    })
+
+
+def test_antivirus_scan_bypass_never_depends_on_debug():
+    Config.validate({
+        "TESTING": True, "DEBUG": False, "DOCUMENT_ANTIVIRUS_SCAN": False, "ENVIRONMENT": "development",
+    })
+    with pytest.raises(RuntimeError, match="ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false"):
+        Config.validate({
+            "TESTING": True, "DEBUG": True, "DOCUMENT_ANTIVIRUS_SCAN": False, "ENVIRONMENT": "production",
+        })
+
+
+def test_app_startup_refuses_scan_bypass_outside_development(monkeypatch):
+    from itoms import create_app
+    monkeypatch.delenv("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", raising=False)
+    monkeypatch.delenv("ITOMS_ENVIRONMENT", raising=False)
+
+    class ProductionWithoutScan(Config):
+        TESTING = True
+        ENVIRONMENT = "production"
+        DOCUMENT_ANTIVIRUS_SCAN = False
+
+    with pytest.raises(RuntimeError, match="ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false"):
+        create_app(ProductionWithoutScan)
+
+
+def test_app_startup_accepts_scan_bypass_in_development(monkeypatch):
+    from itoms import create_app
+    monkeypatch.delenv("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", raising=False)
+    monkeypatch.delenv("ITOMS_ENVIRONMENT", raising=False)
+
+    class DevelopmentWithoutScan(Config):
+        TESTING = True
+        ENVIRONMENT = "development"
+        DOCUMENT_ANTIVIRUS_SCAN = False
+
+    app = create_app(DevelopmentWithoutScan)
+    assert app.config["DOCUMENT_ANTIVIRUS_SCAN"] is False
+    assert app.config["ENVIRONMENT"] == "development"

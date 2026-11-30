@@ -90,3 +90,93 @@ def test_pending_delete_retry_rejects_invalid_batch_size_before_database(monkeyp
     )
     with pytest.raises(documents.DocumentError, match="batch size"):
         documents.retry_pending_document_deletions(batch_size=batch_size)
+
+
+from contextlib import contextmanager
+
+from flask import Flask
+
+
+@contextmanager
+def scan_policy_context(scan_enabled, environment):
+    app = Flask(__name__)
+    app.config["DOCUMENT_ANTIVIRUS_SCAN"] = scan_enabled
+    app.config["ENVIRONMENT"] = environment
+    with app.app_context():
+        yield
+
+
+def test_scan_bypass_requires_explicit_false_and_development():
+    from itoms.services.documents import antivirus_scan_enabled
+
+    with scan_policy_context(True, "development"):
+        assert antivirus_scan_enabled() is True
+    with scan_policy_context(False, "development"):
+        assert antivirus_scan_enabled() is False
+    for environment in ("production", "staging", "unspecified", "", "Development ".upper() + "X"):
+        with scan_policy_context(False, environment):
+            # Config validation refuses these at startup; the runtime helper
+            # still treats scanning as enabled as defence in depth.
+            assert antivirus_scan_enabled() is True
+
+
+def test_missing_config_keeps_scanning_enabled():
+    from itoms.services.documents import antivirus_scan_enabled
+    app = Flask(__name__)
+    app.config["ENVIRONMENT"] = "development"
+    with app.app_context():
+        assert antivirus_scan_enabled() is True
+
+
+@pytest.mark.parametrize("scan_enabled,environment,unscanned_allowed", [
+    (False, "development", True),
+    (True, "development", False),
+    (False, "production", False),
+])
+def test_access_gate_matrix_for_scan_statuses(scan_enabled, environment, unscanned_allowed):
+    from itoms.services.documents import _scan_status_permits_access
+    with scan_policy_context(scan_enabled, environment):
+        assert _scan_status_permits_access("CLEAN") is True
+        assert _scan_status_permits_access("PENDING") is False
+        assert _scan_status_permits_access("INFECTED") is False
+        assert _scan_status_permits_access("ERROR") is False
+        assert _scan_status_permits_access("UNSCANNED") is unscanned_allowed
+
+
+def test_scan_policy_skips_icap_call_when_bypass_active():
+    from itoms.services import documents
+
+    def fail_scanner(_content):
+        pytest.fail("Trend Micro ICAP must not be called under the development bypass")
+
+    with scan_policy_context(False, "development"):
+        monkey = documents.scan_with_trend_micro
+        documents.scan_with_trend_micro = fail_scanner
+        try:
+            status, scanner, details = documents._apply_scan_policy(b"%PDF-1.7 x")
+        finally:
+            documents.scan_with_trend_micro = monkey
+    assert status == "UNSCANNED"
+    assert scanner == "DEVELOPMENT_SCAN_BYPASS"
+    assert "never scanned" in details.lower()
+    assert status != "CLEAN"
+
+
+def test_scan_policy_invokes_icap_when_scanning_enabled():
+    from itoms.services import documents
+
+    calls = []
+    monkey = documents.scan_with_trend_micro
+    documents.scan_with_trend_micro = lambda content: calls.append(content) or {"status": "CLEAN", "details": "ICAP 204"}
+    try:
+        with scan_policy_context(True, "development"):
+            status, scanner, _details = documents._apply_scan_policy(b"%PDF-1.7 x")
+        assert (status, scanner) == ("CLEAN", "Trend Micro ICAP")
+        assert calls == [b"%PDF-1.7 x"]
+
+        with scan_policy_context(True, "development"):
+            documents.scan_with_trend_micro = lambda content: {"status": "WACKO"}
+            status, _scanner, _details = documents._apply_scan_policy(b"%PDF-1.7 x")
+            assert status == "ERROR"
+    finally:
+        documents.scan_with_trend_micro = monkey

@@ -8,7 +8,8 @@ from flask import Blueprint, abort, flash, g, make_response, redirect, render_te
 from itoms.security.decorators import login_required
 from itoms.services.authorization import has_permission
 from itoms.services.documents import (
-    DocumentError, list_allowed_file_types, list_documents, list_document_shares,
+    DocumentError, antivirus_scan_enabled, list_allowed_file_types, list_documents,
+    list_document_shares,
     set_file_type_allowlist, upload_document, upload_document_version,
     create_document_share, revoke_document_share, download_document,
     list_document_versions, download_document_version, restore_document_version,
@@ -39,6 +40,7 @@ def index():
             allowed_types = []
     return render_template(
         "documents/index.html", documents=items, shares=list_document_shares(employee_id=g.employee_id),
+        scan_bypass_active=not antivirus_scan_enabled(),
         versions={item["file_id"]: list_document_versions(employee_id=g.employee_id, file_id=item["file_id"])
                   for item in items},
         can_upload=(
@@ -70,6 +72,8 @@ def upload():
         )
         if result["scan_status"] == "CLEAN":
             flash("Document uploaded and cleared by Trend Micro.", "success")
+        elif result["scan_status"] == "UNSCANNED":
+            flash("Development scan bypass active: document stored as UNSCANNED without antivirus scanning.", "warning")
         else:
             flash("Document is quarantined because the antivirus scan did not confirm CLEAN.", "warning")
     except (DocumentError, ValueError, TypeError) as exc:
@@ -153,6 +157,8 @@ def version_upload(file_id: int):
         )
         if result["scan_status"] == "CLEAN":
             flash(f"Version {result['version_number']} uploaded and cleared by Trend Micro.", "success")
+        elif result["scan_status"] == "UNSCANNED":
+            flash(f"Version {result['version_number']} stored as UNSCANNED: development scan bypass active.", "warning")
         else:
             flash("New version is quarantined until a clean antivirus scan is confirmed.", "warning")
     except DocumentError as exc:
@@ -235,6 +241,8 @@ def version_restore(file_id: int, version_id: int):
         )
         if result["scan_status"] == "CLEAN":
             flash(f"Version {result['version_number']} restored as a new current version.", "success")
+        elif result["scan_status"] == "UNSCANNED":
+            flash(f"Version {result['version_number']} restored as UNSCANNED: development scan bypass active.", "warning")
         else:
             flash("Restored version is quarantined until a clean antivirus scan is confirmed.", "warning")
     except DocumentError as exc:

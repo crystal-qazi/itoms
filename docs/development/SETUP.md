@@ -47,7 +47,7 @@ python -c "import secrets; print(secrets.token_urlsafe(48))"
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Set those values as `ITOMS_SECRET_KEY` and `ITOMS_TOTP_ENCRYPTION_KEY`. Configure MySQL values with the `ITOMS_DB_*` prefix. Set `ITOMS_DOCUMENT_STORAGE_ROOT` to a dedicated directory outside the repository, application root and static directory. Configure Trend Micro ICAP before testing document upload.
+Set those values as `ITOMS_SECRET_KEY` and `ITOMS_TOTP_ENCRYPTION_KEY`. Configure MySQL values with the `ITOMS_DB_*` prefix. Set `ITOMS_DOCUMENT_STORAGE_ROOT` to a dedicated directory outside the repository, application root and static directory. Configure Trend Micro ICAP before testing document upload. For local development only, `ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false` skips the ICAP call; uploads are then stored as `UNSCANNED` (never `CLEAN`) and remain downloadable while the bypass stays active. The value must be `true` or `false`, the setting requires `ITOMS_ENVIRONMENT=development`, the application refuses to start otherwise, and it must never be used in production.
 
 ## Initialize the database
 

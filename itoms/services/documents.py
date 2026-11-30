@@ -63,6 +63,39 @@ def detect_file_type(filename: str, content: bytes) -> tuple[str, str] | None:
     return None
 
 
+def antivirus_scan_enabled() -> bool:
+    """True unless the validated development-only bypass explicitly disables scanning.
+
+    Config validation already refuses this combination at startup; the runtime
+    environment re-check keeps UNSCANNED access from surviving a mutated config.
+    """
+    if current_app.config.get("DOCUMENT_ANTIVIRUS_SCAN", True):
+        return True
+    return str(current_app.config.get("ENVIRONMENT", "")).strip().lower() != "development"
+
+
+def _scan_status_permits_access(scan_status: str) -> bool:
+    """CLEAN always passes; UNSCANNED only while the development bypass is active."""
+    if scan_status == "CLEAN":
+        return True
+    return scan_status == "UNSCANNED" and not antivirus_scan_enabled()
+
+
+def _apply_scan_policy(content: bytes) -> tuple[str, str, str]:
+    """Return (scan_status, scanner_name, details) for the configured scan policy."""
+    if antivirus_scan_enabled():
+        scan = scan_with_trend_micro(content)
+        scan_status = scan.get("status", "ERROR")
+        if scan_status not in {"CLEAN", "INFECTED", "ERROR"}:
+            scan_status = "ERROR"
+        return scan_status, "Trend Micro ICAP", (scan.get("details") or "No scanner details.")[:500]
+    return (
+        "UNSCANNED",
+        "DEVELOPMENT_SCAN_BYPASS",
+        "Antivirus scanning skipped: ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false in development. File was never scanned.",
+    )
+
+
 def parse_icap_verdict(response: bytes) -> tuple[str, str]:
     """Fail closed: only ICAP 204 (no modification, no infection) is accepted as clean."""
     header = response.split(b"\r\n\r\n", 1)[0].decode("latin-1", errors="replace")
@@ -238,11 +271,8 @@ def upload_document(
     if not detected:
         raise DocumentError("File signature is unsupported or does not match its extension.")
     extension, mime_type = detected
-    scan = scan_with_trend_micro(content)
-    scan_status = scan.get("status", "ERROR")
-    if scan_status not in {"CLEAN", "INFECTED", "ERROR"}:
-        scan_status = "ERROR"
-    lifecycle = "ACTIVE" if scan_status == "CLEAN" else "QUARANTINED"
+    scan_status, scanner_name, scan_details = _apply_scan_policy(content)
+    lifecycle = "ACTIVE" if scan_status in {"CLEAN", "UNSCANNED"} else "QUARANTINED"
     opaque_id = str(uuid.uuid4())
     storage_key = f"files/{uuid.uuid4().hex}"
     path = None
@@ -300,9 +330,8 @@ def upload_document(
         cur.execute(
             """INSERT INTO file_scan_events
                (file_id,file_version_id,scanner_name,scanner_engine_version,scan_result,details)
-               VALUES (%s,%s,'Trend Micro ICAP',%s,%s,%s)""",
-            (file_id, version_id, scan.get("engine_version"), scan_status,
-             (scan.get("details") or "No scanner details.")[:500]),
+               VALUES (%s,%s,%s,NULL,%s,%s)""",
+            (file_id, version_id, scanner_name, scan_status, scan_details),
         )
         cur.execute(
             """INSERT INTO audit_events
@@ -369,7 +398,7 @@ def list_documents(*, employee_id: int) -> list[dict]:
         )
         if can_read:
             row["can_download"] = (
-                row["scan_status"] == "CLEAN"
+                _scan_status_permits_access(row["scan_status"])
                 and row["lifecycle_status"] == "ACTIVE"
                 and (
                     bool(row["shared_download"])
@@ -433,7 +462,7 @@ def download_document(*, employee_id: int, file_id: int) -> tuple[bytes, str, st
         )
     if not allowed:
         raise DocumentError("Document was not found.")
-    if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
+    if not _scan_status_permits_access(row["scan_status"]) or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document is unavailable until a clean scan and active lifecycle are confirmed.")
     content = _read_verified_document(row["storage_key"], row["sha256_checksum"])
     return content, row["original_filename"], row["detected_mime_type"]
@@ -481,7 +510,7 @@ def download_document_version(
         )
     if not allowed:
         raise DocumentError("Document version was not found.")
-    if row["scan_status"] != "CLEAN" or row["lifecycle_status"] != "ACTIVE":
+    if not _scan_status_permits_access(row["scan_status"]) or row["lifecycle_status"] != "ACTIVE":
         raise DocumentError("Document version is unavailable until a clean scan and active lifecycle are confirmed.")
     content = _read_verified_document(row["storage_key"], row["sha256_checksum"])
     return content, row["original_filename"], row["detected_mime_type"]
@@ -519,11 +548,8 @@ def _store_scanned_version(
     classification: str, restored_from_version_id: int | None = None,
 ) -> dict:
     raw_name, _extension, mime_type = _validate_document_payload(filename, content)
-    scan = scan_with_trend_micro(content)
-    scan_status = scan.get("status", "ERROR")
-    if scan_status not in {"CLEAN", "INFECTED", "ERROR"}:
-        scan_status = "ERROR"
-    lifecycle = "ACTIVE" if scan_status == "CLEAN" else "QUARANTINED"
+    scan_status, scanner_name, scan_details = _apply_scan_policy(content)
+    lifecycle = "ACTIVE" if scan_status in {"CLEAN", "UNSCANNED"} else "QUARANTINED"
     storage_key = f"files/{uuid.uuid4().hex}"
     path = None
     checksum = hashlib.sha256(content).hexdigest()
@@ -594,9 +620,8 @@ def _store_scanned_version(
         cur.execute(
             """INSERT INTO file_scan_events
                (file_id,file_version_id,scanner_name,scanner_engine_version,scan_result,details)
-               VALUES (%s,%s,'Trend Micro ICAP',%s,%s,%s)""",
-            (file_id, version_id, scan.get("engine_version"), scan_status,
-             (scan.get("details") or "No scanner details.")[:500]),
+               VALUES (%s,%s,%s,NULL,%s,%s)""",
+            (file_id, version_id, scanner_name, scan_status, scan_details),
         )
         if restored_from_version_id is None:
             cur.execute(
@@ -693,7 +718,7 @@ def restore_document_version(
         )
         if not has_permission(actor_employee_id, "document.version.manage", context):
             raise DocumentError("Document version was not found.")
-        if row["lifecycle_status"] != "ACTIVE" or row["scan_status"] != "CLEAN":
+        if row["lifecycle_status"] != "ACTIVE" or not _scan_status_permits_access(row["scan_status"]):
             raise DocumentError("Only clean versions of active documents can be restored.")
         cur.execute(
             """SELECT extension FROM document_file_type_allowlist
@@ -764,7 +789,7 @@ def create_document_share(
         current_file = cur.fetchone()
         if current_file != file_row:
             raise DocumentError("Document changed; reload and try again.")
-        if file_row["scan_status"] != "CLEAN" or file_row["lifecycle_status"] != "ACTIVE":
+        if not _scan_status_permits_access(file_row["scan_status"]) or file_row["lifecycle_status"] != "ACTIVE":
             raise DocumentError("Only clean active documents can be shared.")
         cur.execute(
             "SELECT is_active FROM employees WHERE employee_id=%s FOR UPDATE",
@@ -936,8 +961,8 @@ def list_document_versions(*, employee_id: int, file_id: int) -> list[dict]:
         )
         versions = cur.fetchall()
         for version in versions:
-            version["can_download"] = can_download and version["scan_status"] == "CLEAN"
-            version["can_restore"] = can_restore and version["scan_status"] == "CLEAN"
+            version["can_download"] = can_download and _scan_status_permits_access(version["scan_status"])
+            version["can_restore"] = can_restore and _scan_status_permits_access(version["scan_status"])
         return versions
     finally:
         cur.close()

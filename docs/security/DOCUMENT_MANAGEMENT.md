@@ -10,6 +10,7 @@
 - SHA-256 integrity is checked again before download.
 - Trend Micro ICAP scanning is fail-closed. Only ICAP 204 is accepted as CLEAN. Scanner unavailability, timeout, malformed response or non-204 verdict leaves the file QUARANTINED; quarantined content cannot be downloaded.
 - Configure `ITOMS_DOCUMENT_STORAGE_ROOT`, `ITOMS_TREND_MICRO_ICAP_HOST`, `ITOMS_TREND_MICRO_ICAP_PORT`, `ITOMS_TREND_MICRO_ICAP_SERVICE` and `ITOMS_TREND_MICRO_ICAP_TIMEOUT`. Without scanner configuration, uploads remain quarantined.
+- Development-only scan bypass: `ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false` (default `true`) skips the ICAP call and records uploads and new versions as `UNSCANNED` with scanner name `DEVELOPMENT_SCAN_BYPASS`, lifecycle `ACTIVE`. The value must be a strict boolean and the application refuses to start with `false` unless `ITOMS_ENVIRONMENT=development`; DEBUG is never consulted. The bypass is server-side configuration only — no request, account or database input can enable it. `UNSCANNED` content is reachable (download, version download, restore, share) only while the bypass and development environment both hold; `PENDING`, `INFECTED`, `ERROR` and every non-active lifecycle remain blocked everywhere, and a production deployment can never accept `UNSCANNED` through this path. File-signature validation, the allowlist, size limits, checksums, storage safeguards, folder ACLs, share approvals and audit records are unchanged, and a bypassed file is never labelled `CLEAN`.
 - Metadata read, download, upload, version, share, archive, allowlist administration and deletion are separate permissions. Folder creation requires `document.folder.create`; folder owners and employees with inherited MANAGE access administer folder ACLs.
 - Downloads use attachment disposition, `nosniff` and private no-store cache headers.
 
@@ -25,7 +26,7 @@
 ## Versions and sharing
 
 - Each upload creates a version record; a new version is scanned before it becomes the current file version. Authorized version managers can restore a CLEAN historical version; restoration creates a new version and re-runs Trend Micro scanning rather than rewriting history. The restore action is audited in the same database transaction as the new version.
-- Version history is visible to authorized readers. A historical version can be downloaded only when that exact version has a CLEAN scan, the parent document is ACTIVE, and the caller has document.download permission or an active parent-level DOWNLOAD share. Version IDs are always scoped to the requested parent file.
+- Version history is visible to authorized readers. A historical version can be downloaded only when that exact version has a CLEAN scan (or UNSCANNED while the development scan bypass is active), the parent document is ACTIVE, and the caller has document.download permission or an active parent-level DOWNLOAD share. Version IDs are always scoped to the requested parent file.
 - Download shares are recipient-specific, expire within a maximum 365-day window and can be revoked by the document owner.
 - RESTRICTED and CONFIDENTIAL documents require an APPROVED `DOCUMENT_SHARE` request that references the exact file and requester.
 - Sharing currently grants DOWNLOAD only. Inline preview is not exposed.

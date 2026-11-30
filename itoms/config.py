@@ -35,6 +35,7 @@ class Config:
     GRAFANA_WEBHOOK_SECRET = os.getenv("ITOMS_GRAFANA_WEBHOOK_SECRET")
     GRAFANA_SERVICE_EMPLOYEE_ID = int(os.getenv("ITOMS_GRAFANA_SERVICE_EMPLOYEE_ID", "0"))
     DOCUMENT_STORAGE_ROOT = os.getenv("ITOMS_DOCUMENT_STORAGE_ROOT")
+    DOCUMENT_ANTIVIRUS_SCAN = _env_bool("ITOMS_DOCUMENT_ANTIVIRUS_SCAN", True)
     TREND_MICRO_ICAP_HOST = os.getenv("ITOMS_TREND_MICRO_ICAP_HOST")
     TREND_MICRO_ICAP_PORT = int(os.getenv("ITOMS_TREND_MICRO_ICAP_PORT", "1344"))
     TREND_MICRO_ICAP_SERVICE = os.getenv("ITOMS_TREND_MICRO_ICAP_SERVICE", "avscan")
@@ -66,6 +67,13 @@ class Config:
                 raise RuntimeError(
                     "ITOMS_AUTH_BYPASS_EMPLOYEE_ID must be a positive existing employee ID."
                 )
+        if not isinstance(config.get("DOCUMENT_ANTIVIRUS_SCAN", True), bool):
+            raise RuntimeError("ITOMS_DOCUMENT_ANTIVIRUS_SCAN must be a boolean value (true or false).")
+        if not config.get("DOCUMENT_ANTIVIRUS_SCAN", True) \
+                and str(config.get("ENVIRONMENT", "")).strip().lower() != "development":
+            raise RuntimeError(
+                "ITOMS_DOCUMENT_ANTIVIRUS_SCAN=false may only be used when ITOMS_ENVIRONMENT=development."
+            )
         if not config.get("TESTING"):
             key = config.get("TOTP_ENCRYPTION_KEY")
             if not key:
