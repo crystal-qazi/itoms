@@ -106,10 +106,14 @@ def detail(request_id: int):
     teams = list_assignable_teams(actor_employee_id=g.employee_id, request_id=request_id)
     members = list_assignable_members(actor_employee_id=g.employee_id, request_id=request_id)
     comments = list_comments(actor_employee_id=g.employee_id, request_id=request_id)
+    status_options = list_request_status_options() if has_permission(
+        g.employee_id, "service_request.update", request_context
+    ) else []
     return render_template(
         "service_requests/detail.html", item=item, can_assign=can_assign,
         can_update=has_permission(g.employee_id, "service_request.update", request_context),
         teams=teams, members=members, comments=comments,
+        status_options=status_options,
         csrf_token_value=session.get("csrf_token", ""),
     )
 
