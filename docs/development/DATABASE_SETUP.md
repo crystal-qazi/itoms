@@ -133,6 +133,16 @@ Laragon alternative: use the Laragon MySQL backup menu, or run the same `mysqldu
 | `ITOMS_SECRET_KEY must be configured` / TOTP key errors | Step 3 keys missing/invalid in `.env`. |
 | Login POST returns HTTP 500 with `1045` even though `.env` was just fixed | The running server loaded `.env` at startup only. Restart `python run.py` after any `.env` change. |
 
-## 10. Optional demo data
+## 10. Optional local demo data
 
-No demo/sample data exists in the repository and none should be added to `itoms_dev` shared environments. If test fixtures are needed, MySQL integration tests in `tests/integration/` create and clean up their own data in a disposable database pointed to by environment variables — never against `itoms_dev`.
+The repository includes an explicit, opt-in starter-data command for an individual developer's local `itoms_dev` database. Do not run it against shared, staging, or production environments. The command refuses to run unless `ITOMS_ENVIRONMENT=development`, `ITOMS_DB_NAME=itoms_dev`, the live connection confirms the selected schema is `itoms_dev`, and all 44 migrations are applied.
+
+From the repository root in Windows CMD:
+
+```cmd
+flask --app itoms seed-demo-data --confirm
+```
+
+The seed is repeatable and inserts only records using the `DEMO - `, `DEMO-EMP-`, and `DEMO-SR-` namespaces. It creates 4 departments, 8 teams, 16 employees, 16 disabled demo accounts, 3 narrowly permissioned demo roles, 6 service-request categories, and 20 sample service requests with comments and activity entries. Demo accounts are always `DISABLED`; their password markers are not usable credentials. The command never creates an administrator, never activates an account, and never updates an existing real record. If a matching demo employee already has a non-disabled account, the transaction is rolled back.
+
+This command is for local UI/workflow exploration only. Automated integration tests must continue to create and clean up fixtures in a disposable test database, never a shared environment.
