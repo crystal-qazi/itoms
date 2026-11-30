@@ -136,21 +136,31 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         )
         if current_app.testing:
             return {"can_manage_system_settings": False,
+                    "can_manage_directory": False,
+                    "can_manage_role_permissions": False,
                     "enabled_modules": {key: True for key in module_keys}}
         employee_id = getattr(g, "employee_id", None)
         if not employee_id:
-            return {"can_manage_system_settings": False, "enabled_modules": {}}
+            return {"can_manage_system_settings": False,
+                    "can_manage_directory": False,
+                    "can_manage_role_permissions": False,
+                    "enabled_modules": {}}
         try:
             from itoms.services.authorization import has_permission
             from itoms.services.system_settings import list_enabled_module_keys
             enabled = list_enabled_module_keys()
             return {
                 "can_manage_system_settings": has_permission(employee_id, "system.settings.manage"),
+                "can_manage_directory": has_permission(employee_id, "identity.directory.manage"),
+                "can_manage_role_permissions": has_permission(employee_id, "identity.roles.permissions.manage"),
                 "enabled_modules": {key: key in enabled for key in module_keys},
             }
         except Exception:
             app.logger.exception("Could not load System Settings navigation context.")
-            return {"can_manage_system_settings": False, "enabled_modules": {}}
+            return {"can_manage_system_settings": False,
+                    "can_manage_directory": False,
+                    "can_manage_role_permissions": False,
+                    "enabled_modules": {}}
 
     @app.after_request
     def apply_security_headers(response):
@@ -160,7 +170,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
+        response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
         return response
 
     from itoms.web.health import health_bp

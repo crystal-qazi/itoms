@@ -18,7 +18,7 @@
   <header class="app-header">
     <a class="brand" href="{{ url_for('auth.home') }}"><span class="brand-mark">I</span><span>ITOMS</span></a>
     <div class="header-actions">
-      <button class="btn btn-sm btn-outline-secondary" id="theme-toggle" type="button" aria-label="Toggle color theme">Toggle theme</button>
+      <button class="btn btn-sm btn-outline-secondary" id="theme-toggle" type="button" aria-label="Toggle theme">Toggle theme</button>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
         <button class="btn btn-sm btn-outline-secondary" type="submit">Sign out</button>
@@ -82,8 +82,8 @@
       <a class="app-nav-link" href="{{ url_for('sqa.index') }}">SQA Management</a>
       {% endif %}
       <div class="nav-section-label mt-4">ADMINISTRATION</div>
-      <a class="app-nav-link" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>
-      <a class="app-nav-link" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>
+      {% if can_manage_directory %}<a class="app-nav-link" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>{% endif %}
+      {% if can_manage_role_permissions %}<a class="app-nav-link" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>{% endif %}
       {% if can_manage_system_settings %}<a class="app-nav-link" href="{{ url_for('system_settings.index') }}">System Settings</a>{% endif %}
     </aside>
     <main id="main-content" class="app-main" tabindex="-1">

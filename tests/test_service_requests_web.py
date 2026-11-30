@@ -59,7 +59,10 @@ def test_priority_admin_page_renders_labeled_controls_and_search(monkeypatch):
     assert 'for="priority-label"' in body
     assert 'for="sr-search"' in body
     assert 'href="/service-requests/"' in body
-    assert body.count('href="/admin/directory/"') == 1
+    # Administration links are permission-gated (regression: they were rendered
+    # ungated and 403'd for staff). Testing mode resolves no permissions, so the
+    # directory link must not be advertised in the sidebar.
+    assert 'href="/admin/directory/"' not in body
     assert 'href="#main-content"' in body
 
 
