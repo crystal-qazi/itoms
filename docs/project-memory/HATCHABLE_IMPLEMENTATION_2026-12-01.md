@@ -65,3 +65,47 @@ The current release is a functional foundation, not a full port of the Master Re
 - Have the owner use the Hatchable console to invite a controlled test email, then validate the full real-browser sign-in and employee bootstrap flow.
 - Correct all observed issues and build the domain modules incrementally with tests before considering any broader rollout.
 - Keep the canonical Flask/MySQL application unchanged and separately governed.
+
+
+## Debug remediation — Hatchable v6
+
+The user asked to fix the issues found in the v3/v4 debug review. The following changes were made and deployed separately from the canonical Flask/MySQL application.
+
+### Published fixes
+
+- Current deployment is v6, live, personal/private: https://itoms-hatchable.hatchable.site
+- Added migration `0002_atomic_admin_bootstrap.sql` with a single-row first-admin claim state, and `0003_invite_provisioning.sql` with pending invitation metadata (team and role).
+- Reworked `lib/security.js`:
+  - first-admin claim is a conditional single-row database update so concurrent first-user requests cannot both claim the initial administrator slot;
+  - safely links an invited pre-provisioned employee by email only when their `user_id` is empty or already matches, and refuses conflicting identity takeover;
+  - applies pending invitation team/role at first sign-in;
+  - permission evaluation now joins active roles and supports department, team, managed-team and own-read scopes;
+  - internal-note permission checks use the common active-role permission helper.
+- Corrected `api/work-items.js` to check the selected module's `<module>.read` permission rather than always checking `helpdesk.read`; record visibility includes active role and managed-team scope checks.
+- Corrected `api/work-items/[id].js` visibility and internal-note checks to use the shared scoped permission helper.
+- Replaced Hatchable project-owner-only gates on normal directory, invitations and module-settings endpoints with signed-in ITOMS employee permission checks (`identity.directory.manage`, `identity.roles.manage`, `system.settings.manage`).
+- Added one-time `POST /api/bootstrap/invite`, restricted to Hatchable project collaborators with admin access and disabled after the first-admin claim. This avoids the first-admin invitation chicken-and-egg problem without opening normal invitations to project owners.
+- Normal ITOMS invitations now validate optional active team/role IDs and store them in pending-invitation metadata; first sign-in applies the selected team membership and role.
+- Frontend now filters module navigation by granted read/create permissions, supports Enter and button search, and has working employee-directory, invitation and module-toggle screens. Invitation form offers team and role selection.
+
+### v6 verification
+
+- Deploy v6 is live (17 files, 8 API functions).
+- Hatchable dry-run validator: zero hard errors. Remaining warnings are the project's personal visibility wall, intentionally public health endpoint, and generic Hatchable hosted login fallback (no custom branded login page).
+- Migration state inspected: `itoms_bootstrap_state` exists and the initial-admin claim remains unclaimed; `itoms_pending_invites` exists and has zero rows. No invitation or employee was fabricated for testing.
+- `GET /api/health`: HTTP 200.
+- Anonymous `GET /api/me`: HTTP 401.
+- Anonymous `POST /api/bootstrap/invite`: HTTP 401.
+- Hatchable collaborator/admin invoking bootstrap with malformed email: HTTP 400 validation response; no invitation was inserted.
+- Signed-in synthetic test user without an ITOMS employee/invitation: HTTP 403 on `/api/me`, work-items and app-admin directory routes. This confirms the app-level account gate but does not verify successful employee access.
+- Recent error logs still show only the historical v2 `invited_users.id` error from 2026-11-30 19:49 UTC; no newer error was recorded in the queried one-hour window.
+- Deployment history confirms v6 current/live; v5 and earlier are superseded.
+
+### Still requires a real owner/user browser test
+
+- The first-admin claim has not been exercised with a real invited end-user identity. The owner must call `POST /api/bootstrap/invite` with the controlled test email using the authenticated owner/collaborator context, then that person must complete Hatchable's actual email-code login. Verify that exactly one employee becomes System Administrator and that the bootstrap state is claimed.
+- Then invite a second controlled test account from the ITOMS invitation screen, assign a test team and role, sign in as that user, and verify the resulting membership and permissions. This is required to prove successful access and cross-account isolation.
+- The project remains personal/private; non-collaborators see the Hatchable platform sign-in wall. Do not change to public because the canonical ITOMS security requirement is private hospital intranet.
+- The generic Hatchable login fallback remains; no custom login page is shipped. The admin role page currently displays roles and permission count but does not yet provide complete role assignment/permission editing controls.
+- Most domain-specific ITOMS modules, workflow engines, notifications, approvals, reporting, file management, accessibility and full end-to-end QA remain unimplemented. v6 fixes the reported foundation bugs; it does not make the Hatchable port a complete ITOMS product.
+- Canonical Flask/MySQL code and production data remain untouched.
