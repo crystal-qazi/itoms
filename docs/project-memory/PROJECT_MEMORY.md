@@ -598,3 +598,9 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Existing CSRF validation, start/confirm actions, TOTP service behavior and recovery-code generation are preserved. Removed unused `render_template_string` import.
 - Added regression tests for initial enrollment, pending TOTP verification and recovery-code rendering in `tests/test_auth_pages.py`.
 - Feature-branch commits: `c4744c8a292c62d6511a438e04314e529e37e4e7` (route rendering), `b5ca97edda2b62b6c52b83fb771cf12564a1637d` (enrollment template), `a554e46187c33e5c5949894f769daccca6224c86` (recovery template), `dfde1f58e1cb2100d4d94a8b338231bc22ab7682` (MFA CSS), `ab23ddb903b1b255600f600bb1ce664334522184` (tests), and `57211e76b2182f4d77a906c5e0dc3ac9ad07db15` (feature status record). Automated tests/CI and browser visual verification remain unverified at the time of this memory update. No application code was merged to `main`.
+
+
+### MFA UI verification update — 2026-11-30
+
+- GitHub Actions run [46416724078](https://github.com/crystal-qazi/itoms/actions/runs/46416724078) for test commit `ab23ddb903b1b255600f600bb1ce664334522184` passed the `python-quality` job, which includes the full pytest suite. The MySQL migration/integration job was still running at the time of this update, so the overall workflow is not yet recorded as passed.
+- An earlier route-only intermediate commit failed its Python test job because the referenced Jinja templates were not yet present in that intermediate tree; the complete implementation and test commit subsequently passed Python quality.
