@@ -150,3 +150,9 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Preserved the existing CSRF validation, enrollment start/confirm actions, TOTP service calls, and recovery-code generation. Removed the now-unused `render_template_string` import from `itoms/web/auth.py`.
 - Added regression tests for the initial enrollment state, pending-secret verification state, and recovery-code result page in `tests/test_auth_pages.py`.
 - Automated tests and browser visual verification have not yet been performed for this change; GitHub Actions status must be checked before claiming CI success. Implementation remains on `feature/itoms-foundation`; no application code was merged to `main`.
+
+
+### MFA UI CI verification refresh — 2026-11-30
+
+- GitHub Actions run [46416724078](https://github.com/crystal-qazi/itoms/actions/runs/46416724078) on test commit `ab23ddb903b1b255600f600bb1ce664334522184` completed the `python-quality` job successfully, including the full pytest suite. The `mysql-migrations` job was still in progress at the time of this update; do not yet claim the full workflow passed.
+- The route-only intermediate commit `c4744c8a292c62d6511a438e04314e529e37e4e7` had an expected transient test failure because the new templates had not yet been added at that intermediate point. The later complete implementation/test commit is the one with the passing Python-quality job.
