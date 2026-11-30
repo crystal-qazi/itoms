@@ -1,6 +1,6 @@
 # ITOMS — Master Project Memory
 
-**Last synchronized:** 2026-11-28  
+**Last synchronized:** 2026-11-30  
 **Status:** Planning baseline finalized; all 29 Full-Stack decisions are traceable; the Full-Stack Engineer v1.0.0 source package is consolidated and repository-content checks passed on `feature/itoms-foundation`; downloadable ZIP generation, local agent installation, representative-module skill validation, and manual/operational release gates remain open. Service Request core implementation and automated CI validation are complete on `feature/itoms-foundation` (code head `993831316e44aaa3aeeacaec8c05959c443dd465`, CI run `46150224980`). The approved-document PENDING_DELETE retry worker was merged through PR #20 as `1d0a2c7e81a18380d29ab3ee4ddb6f440b2b5af5`; historical version downloads were merged through PR #21 as `fbef1305648915ec3a69d5b9c45444e43fb6aab6`; and audited historical-version restoration was merged through PR #22 as `e6a0a8500d566903f763d05f77b053f5d755613c`. PR-head CI runs `46168493208`, `46169185019` and `46169672350` passed; post-merge run `46169789488` passed both required jobs.  
 **Repository:** https://github.com/crystal-qazi/itoms (`main`)
 
@@ -469,3 +469,24 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - The user verified that the equivalent local change starts the application. The final committed revision was fetched from GitHub for content review; it has not been independently executed in this environment, and no automated test suite was run as part of this small startup-entry-point change.
 - `itoms/config.py` on GitHub already contains no secret-printing debug statements; no configuration file change was needed. Do not log or expose secret values.
 - Implementation changes remain on `feature/itoms-foundation`; this memory entry is recorded on canonical `main`. No branch merge or force-push was performed.
+
+
+
+### 2026-11-30 — Temporary development authentication bypass implemented on feature branch; verification pending
+
+- User explicitly requested a temporary authentication bypass for local module testing, with no reduction to RBAC, permission checks, employee/team/department/resource scopes, CSRF, validation, audit logging or database integrity.
+- Reviewed the canonical memory policy and project memory on `main`, then inspected the implementation branch's Flask app factory, auth routes, security decorators, configuration, MySQL identity/authentication migrations, authorization service, audit writer, and development setup.
+- Implemented on `feature/itoms-foundation`:
+  - `ITOMS_AUTH_BYPASS=false` default, explicit `ITOMS_ENVIRONMENT=development`, and `ITOMS_AUTH_BYPASS_EMPLOYEE_ID`.
+  - Startup validation rejects bypass in production, staging, unspecified or any non-development environment, and rejects missing/non-positive employee IDs or non-boolean bypass values. DEBUG is not used as an activation signal.
+  - `itoms/services/development_auth.py` resolves a real active employee and its linked ACTIVE `user_accounts` row from MySQL; it uses the database-returned account ID and fails safely if the configured employee/account is missing or inactive.
+  - The request hook checks the socket peer IP and rejects non-loopback requests with 403. Bypass identity is re-resolved for each request; no URL, query-string, header or cookie flag activates it.
+  - Bypass mode skips server-session validation, MFA enforcement and mandatory first-login password-change redirects. Login/MFA/password-change routes redirect to the application home page to avoid loops. Existing auth behavior remains in place when bypass is false.
+  - Every bypass request writes a `DEVELOPMENT_AUTH_BYPASS` audit event attributed to the selected employee. Existing authorization decorators/services and module CSRF checks remain active. Development HTTP session cookies are non-secure only when the explicitly configured app environment is development; testing retains its existing behavior.
+  - Updated `.env.example` and `docs/development/SETUP.md`; added `tests/test_development_auth_bypass.py`, expanded `tests/test_config.py`, and created `reports/qa/ITOMS_AUTH_BYPASS_REPORT.md`.
+- No database rows or migrations were created/changed. The selected identity must already have an active employee, linked ACTIVE account, active role assignment, active role and only the needed permission/scope links. If absent, provision a dedicated least-privilege development employee and test role using normal identity administration; do not use a fake administrator. The implementation does not guess an employee ID.
+- GitHub implementation commits are on `feature/itoms-foundation`; latest verified branch head at memory update: `6a66fd4ce529da0f038a522f153228cf82a5ba29`. The implementation branch has not been merged to `main`.
+- Verification evidence: GitHub CI run [46377267098](https://github.com/crystal-qazi/itoms/actions/runs/46377267098) had the MySQL migration job pass but the Python test job fail (203 passed, 69 skipped, one new CSRF/permission test failed because its monkeypatch targeted the decorator module rather than the route module). Corrected that test in commit `6a66fd4ce529da0f038a522f153228cf82a5ba29`; CI run [46377458547](https://github.com/crystal-qazi/itoms/actions/runs/46377458547) was queued at the time of this update. A preceding run also showed the same test failure. Do not report the suite as passing until the latest run finishes successfully.
+- The implementation agent cannot execute the user's Windows virtual environment or connect to the user's local MySQL instance. Full local verification, real development identity lookup, and manual enabled/disabled flow checks remain outstanding. The report explicitly marks completion as pending and includes the exact verification commands.
+- `docs/development/DATABASE_SETUP.md` was not present on the implementation branch at inspection time, so no file by that name was modified. No production data, secrets, credentials or administrator account were created/changed.
+- Security note: this temporary bypass must never be enabled on a shared, tunneled, LAN-bound, staging or production host and must be removed before production release.
