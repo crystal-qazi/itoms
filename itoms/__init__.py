@@ -105,6 +105,53 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                 if endpoint not in {"auth.mfa_enroll", "auth.logout", "static"}:
                     return redirect(url_for("auth.mfa_enroll"))
 
+    @app.before_request
+    def enforce_module_activation():
+        """Block direct access to operational modules disabled by an administrator."""
+        if current_app.testing or not getattr(g, "employee_id", None):
+            return
+        module_by_blueprint = {
+            "incidents": "incidents", "grafana": "incidents",
+            "service_requests": "service_requests", "problems": "problems",
+            "engineering_tasks": "engineering_tasks", "service_inventory": "service_inventory",
+            "projects": "projects", "assets": "assets", "operations": "operations",
+            "training": "training", "vendors": "vendors", "reports": "reports",
+            "documents": "documents", "changes": "changes", "releases": "releases",
+            "sqa": "sqa", "notifications": "notifications", "approvals": "approvals",
+        }
+        module_key = module_by_blueprint.get(request.blueprint)
+        if module_key:
+            from itoms.services.system_settings import module_is_enabled
+            if not module_is_enabled(module_key):
+                abort(404)
+
+    @app.context_processor
+    def inject_system_settings_navigation():
+        """Provide permission-aware admin navigation and configured module visibility."""
+        module_keys = (
+            "incidents", "service_requests", "problems", "engineering_tasks",
+            "service_inventory", "projects", "assets", "operations", "training",
+            "vendors", "reports", "documents", "changes", "releases", "sqa",
+            "notifications", "approvals",
+        )
+        if current_app.testing:
+            return {"can_manage_system_settings": False,
+                    "enabled_modules": {key: True for key in module_keys}}
+        employee_id = getattr(g, "employee_id", None)
+        if not employee_id:
+            return {"can_manage_system_settings": False, "enabled_modules": {}}
+        try:
+            from itoms.services.authorization import has_permission
+            from itoms.services.system_settings import list_enabled_module_keys
+            enabled = list_enabled_module_keys()
+            return {
+                "can_manage_system_settings": has_permission(employee_id, "system.settings.manage"),
+                "enabled_modules": {key: key in enabled for key in module_keys},
+            }
+        except Exception:
+            app.logger.exception("Could not load System Settings navigation context.")
+            return {"can_manage_system_settings": False, "enabled_modules": {}}
+
     @app.after_request
     def apply_security_headers(response):
         response.headers.setdefault("Cache-Control", "no-store, private")
@@ -139,6 +186,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     from itoms.web.problems import problems_bp
     from itoms.web.sla_admin import sla_admin_bp
     from itoms.web.documents import documents_bp
+    from itoms.web.system_settings import system_settings_bp
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(grafana_bp)
@@ -162,5 +210,6 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(problems_bp)
     app.register_blueprint(sla_admin_bp)
     app.register_blueprint(documents_bp)
+    app.register_blueprint(system_settings_bp)
     register_cli(app)
     return app
