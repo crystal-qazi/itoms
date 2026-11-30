@@ -205,6 +205,46 @@ def test_bypass_upload_stores_unscanned_active_and_never_calls_icap(bypass_fixtu
     assert filename == "dev-note.pdf"
 
 
+
+def test_department_scoped_document_permissions_use_uploader_department(bypass_fixture):
+    """Department-scoped readers can list and download documents in their department."""
+    from itoms.db.connection import get_connection
+    from itoms.services import documents
+
+    employee_id = bypass_fixture["employee_id"]
+    department_id = bypass_fixture["department_id"]
+    uploaded = documents.upload_document(
+        actor_employee_id=employee_id, filename="department-scope.pdf",
+        content=b"%PDF-1.7 department scope fixture", classification="INTERNAL",
+    )
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """UPDATE employee_role_assignments
+               SET scope_type='DEPARTMENT',scope_reference=%s
+               WHERE employee_id=%s AND role_id=%s AND is_active=TRUE""",
+            (str(department_id), employee_id, bypass_fixture["role_id"]),
+        )
+        assert cursor.rowcount == 1
+        connection.commit()
+    finally:
+        cursor.close()
+        connection.close()
+
+    listed = next(
+        item for item in documents.list_documents(employee_id=employee_id)
+        if item["file_id"] == uploaded["file_id"]
+    )
+    assert listed["can_download"] is True
+    content, filename, _mime = documents.download_document(
+        employee_id=employee_id, file_id=uploaded["file_id"],
+    )
+    assert content == b"%PDF-1.7 department scope fixture"
+    assert filename == "department-scope.pdf"
+
+
 def test_unscanned_access_blocked_when_bypass_disabled_or_not_development(bypass_fixture):
     from datetime import datetime, timedelta, timezone
     from itoms.services import documents
