@@ -566,8 +566,8 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
                          approver_role_id: int | None = None) -> int:
     module = _identifier(module_key, "Module key")
     request_key = _identifier(request_type, "Request type", 80)
-    if (module, request_key) != ("changes", "change"):
-        raise SystemSettingsError("Approval policies are currently supported for Change Management only.")
+    if (module, request_key) not in {("changes", "change"), ("releases", "release")}:
+        raise SystemSettingsError("Approval policies are supported for Change and Release Management only.")
     name = _text(policy_name, "Policy name", 150)
     try:
         minimum = int(min_approvers)
