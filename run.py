@@ -1,5 +1,3 @@
-"""Local development entry point for ITOMS.
-
 BASE_DIR = Path(__file__).resolve().parent
 ENV_FILE = BASE_DIR / ".env"
 
