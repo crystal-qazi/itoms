@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hmac
 import secrets
-from flask import Blueprint, current_app, flash, g, redirect, render_template, render_template_string, request, session, url_for
+from flask import Blueprint, current_app, flash, g, redirect, render_template, request, session, url_for
 from itoms.services.auth import authenticate, revoke_session, change_password, AuthenticationError, begin_totp_enrollment, get_pending_totp_enrollment, confirm_totp_enrollment
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
@@ -49,7 +49,7 @@ def mfa_enroll():
             pending = get_pending_totp_enrollment(g.account_id)
         except AuthenticationError:
             return "MFA setup is unavailable. Contact an administrator.", 503
-        return render_template_string("""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Set up MFA</title></head><body><main><h1>Set up authenticator</h1>{% if pending %}<p>Enter this secret manually in your authenticator app:</p><code>{{ pending[0] }}</code><p>{{ pending[1] }}</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="confirm"><label>6-digit code <input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label><button type="submit">Confirm MFA</button></form>{% else %}<p>Enable multi-factor authentication using an authenticator app.</p><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><input type="hidden" name="action" value="start"><button type="submit">Start setup</button></form>{% endif %}</main></body></html>""", pending=pending, csrf=csrf)
+        return render_template("auth/mfa_enroll.html", pending=pending, csrf_token=csrf)
     if not hmac.compare_digest(str(csrf), str(request.form.get("csrf_token", ""))):
         return "Invalid request token", 400
     action = request.form.get("action", "")
@@ -66,7 +66,7 @@ def mfa_enroll():
     except AuthenticationError:
         flash("The authenticator code was not accepted. Try again.")
         return redirect(url_for("auth.mfa_enroll"))
-    return render_template_string("""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Recovery codes</title></head><body><main><h1>Save your recovery codes</h1><p>Each code can be used once. Store them securely; they will not be shown again.</p><ul>{% for item in codes %}<li><code>{{ item }}</code></li>{% endfor %}</ul><a href="{{ url_for('auth.home') }}">Continue</a></main></body></html>""", codes=recovery_codes)
+    return render_template("auth/mfa_recovery_codes.html", codes=recovery_codes)
 
 
 @auth_bp.get("/home")
