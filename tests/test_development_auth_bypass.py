@@ -122,3 +122,10 @@ def test_csrf_is_still_required_for_role_permission_write(app, monkeypatch):
         data={"csrf_token": "known-test-token"},
     )
     assert denied.status_code == 403
+
+
+@pytest.mark.parametrize("endpoint", ["/auth/mfa/enroll", "/auth/change-password"])
+def test_mfa_and_password_change_routes_are_skipped_without_redirect_loops(app, endpoint):
+    response = app.test_client().get(endpoint)
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/auth/home")
