@@ -76,8 +76,10 @@ def settings_admin(mysql_app):
         cur.close()
         conn.close()
 
+    request_id = 900000000 + int(suffix, 16) % 1000000
     data = {"suffix": suffix, "department_id": department_id,
-            "employee_id": employee_id, "approver_id": approver_id, "role_id": role_id}
+            "employee_id": employee_id, "approver_id": approver_id,
+            "role_id": role_id, "request_id": request_id}
     yield data
 
     cleanup = get_connection()
@@ -99,6 +101,13 @@ def settings_admin(mysql_app):
             cursor.execute(f"DELETE FROM system_workflow_statuses WHERE workflow_id IN ({marks})", tuple(workflow_ids))
             cursor.execute(f"DELETE FROM system_workflows WHERE workflow_id IN ({marks})", tuple(workflow_ids))
         cursor.execute("DELETE FROM system_notification_rules WHERE created_by=%s", (employee_id,))
+        cursor.execute("SELECT notification_id FROM notifications WHERE target_type='service_request' AND target_id=%s",
+                       (str(request_id),))
+        notification_ids = [int(row[0]) for row in cursor.fetchall()]
+        if notification_ids:
+            marks = ",".join(["%s"] * len(notification_ids))
+            cursor.execute(f"DELETE FROM notification_outbox WHERE notification_id IN ({marks})", tuple(notification_ids))
+            cursor.execute(f"DELETE FROM notifications WHERE notification_id IN ({marks})", tuple(notification_ids))
         cursor.execute("DELETE FROM system_approval_policies WHERE created_by=%s", (employee_id,))
         cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (employee_id,))
         cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (employee_id,))
@@ -270,3 +279,47 @@ def test_non_admin_cannot_change_module_configuration(settings_admin):
     finally:
         cursor.close()
         cleanup.close()
+
+
+def test_service_request_event_uses_configured_notification_recipient(settings_admin):
+    from itoms.db.connection import get_connection
+    from itoms.services.service_requests import _queue_request_notification
+    from itoms.services.system_settings import create_notification_rule
+
+    actor = settings_admin["employee_id"]
+    recipient = settings_admin["approver_id"]
+    request_id = settings_admin["request_id"]
+    create_notification_rule(
+        actor_employee_id=actor, rule_key=f"sr_status_{settings_admin['suffix']}",
+        module_key="service_requests", event_key="REQUEST_STATUS_CHANGED",
+        recipient_type="EMPLOYEE", recipient_reference=str(recipient), channel="IN_APP",
+    )
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        _queue_request_notification(
+            cur, actor_employee_id=actor, notification_type="SERVICE_REQUEST_STATUS",
+            title="Status updated", body="The request status changed.",
+            request_id=request_id, event_key="REQUEST_STATUS_CHANGED",
+            requester_employee_id=None, assignee_employee_id=None, team_id=None,
+        )
+        conn.commit()
+        cur.execute(
+            """SELECT notification_id FROM notifications
+               WHERE recipient_employee_id=%s AND target_type='service_request' AND target_id=%s""",
+            (recipient, str(request_id)),
+        )
+        row = cur.fetchone()
+        assert row
+        cur.execute(
+            "SELECT channel FROM notification_outbox WHERE notification_id=%s",
+            (int(row[0]),),
+        )
+        assert cur.fetchall() == [("IN_APP",)]
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
