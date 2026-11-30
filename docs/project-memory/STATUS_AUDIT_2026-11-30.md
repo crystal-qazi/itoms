@@ -40,3 +40,13 @@ The canonical memory records MFA UI verification run [46416724078](https://githu
 ## Verification boundaries
 
 This was a repository/documentation status audit. No application code, database migration, local test run, branch merge, deployment or production data operation was performed.
+
+## 2026-11-30 follow-up — System Settings Issue #24 implementation
+
+The earlier System Settings entry in this audit was a pre-implementation snapshot and is superseded by this update.
+
+- Issue [#24](https://github.com/crystal-qazi/itoms/issues/24) has been implemented on `feature/itoms-foundation`, final branch head `76ac99ed21ccb6995141f795f91f3ef9120c2047`.
+- Final CI run [46472832807](https://github.com/crystal-qazi/itoms/actions/runs/46472832807) passed Python quality and MySQL integration jobs: 271 passed / 90 skipped in Python; 90 MySQL integration tests passed; all 49 migrations were applied twice idempotently.
+- Migrations 048–049 and the System Settings implementation guide, implementation plan and validation record are on the feature branch.
+- Remaining acceptance: manual responsive/browser, keyboard-only, screen-reader and WCAG 2.2 AA review. Production SMTP, deployment, backup/restore and release gates also remain separate.
+- No application merge to `main`, no deployment and no production data changes were performed. Preserve branch separation and await explicit user approval before any merge.
