@@ -1,43 +1,69 @@
 # System Settings / System Administration — Implementation Plan
 
-**Status:** Planned; implementation not yet started  
+**Status:** Implemented on `feature/itoms-foundation`; CI and manual acceptance verification pending  
 **Blueprint:** Master Requirements & System Blueprint, Section 12  
 **Tracking issue:** #24 — https://github.com/crystal-qazi/itoms/issues/24
 
-## Objective
-Replace the disabled navigation placeholder with a real administrative settings module that supports approved dynamic configuration, with server-side authorization and audit logging.
+## Delivered implementation
 
-## Scope and work packages
-1. **Settings landing page:** section navigation, configuration overview, permission-aware visibility.
-2. **Module settings:** enable/disable or configure supported modules without breaking dependent records; validate dependencies and audit changes.
-3. **Taxonomy:** categories/subcategories, ownership/module scope, active/inactive lifecycle, uniqueness and usage checks.
-4. **Workflow configuration:** statuses, transitions, initial/final states and module-specific rules; prevent invalid transition graphs and incompatible changes.
-5. **Permissions:** use existing role/permission system; do not create parallel authorization logic. Configuration UI must be restricted and mutations rechecked server-side.
-6. **Notifications:** configurable event/recipient routing using existing notification architecture.
-7. **Approvals:** configure supported approval flows, retain blueprint-approved behavior and no mandatory second-admin approval for Admin configuration.
-8. **Audit:** actor, timestamp, affected configuration, old/new values where appropriate; protected audit mechanism and transactional integrity.
+1. **Settings landing page:** `/admin/system-settings/`, Bootstrap/Jinja2, responsive section navigation and permission-aware sidebar visibility.
+2. **Module configuration:** migration-seeded registry; enabled state controls navigation visibility and authenticated route access. Shared Notifications and Approvals are protected core modules. Existing business records remain intact when a module is disabled.
+3. **Categories/subcategories:** module-scoped hierarchical catalogue, same-module active-parent validation, unique names at each hierarchy level and soft deactivation.
+4. **Workflow configuration:** module-scoped workflows, automatic OPEN initial state, additional active/final statuses, transitions, and guards against invalid final-state/initial-state/deactivation combinations.
+5. **Permissions:** reuses the existing role/permission service and Role Permissions UI. Adds `system.settings.manage`; no parallel authorization model.
+6. **Notification rules:** recipient types REQUESTER/ASSIGNEE/TEAM/ROLE/EMPLOYEE and IN_APP/EMAIL channels. Service Request comment, assignment and status events consume configured rules transactionally, with legacy in-app behavior retained when no event rules exist.
+7. **Approval policies:** sequential Change/Release policy configuration, approver-count bounds and optional approver-role enforcement. Self-approval is always false; no second-Admin approval gate.
+8. **Audit:** all mutations are permission-checked, CSRF-protected and audited in the same transaction. Update events include old/new values.
+9. **Service Request workflow adapter:** the `service_requests/service_request` workflow key drives detail-page status choices and server-side transition validation. Migration 049 widens the stored status column to VARCHAR(40), preserving existing values.
 
-## Engineering approach
-- First inspect the current migration, config, authorization, audit, workflow and notification patterns. Reuse them.
-- Flask/Jinja2 + Bootstrap + modular JS; native parameterized MySQL SQL; no ORM.
-- Implement in small migration-backed increments on `feature/itoms-foundation`.
-- UI/UX: Modern Enterprise, responsive, WCAG 2.2 AA target.
-- No application merge into `main` without explicit user approval.
+## Files and schema
 
-## Verification
-- Admin access allowed and non-admin denied at server-side route and service levels.
-- CSRF, input validation, safe error handling and transaction rollback.
-- Audit event and old/new values for configuration mutations.
-- Verify existing records and workflows remain usable after configuration changes.
-- Unit, integration, migration idempotence and regression tests; CI.
-- Manual browser/accessibility checks remain separate evidence gates.
+- `itoms/db/migrations/versions/048_system_settings.sql`
+- `itoms/db/migrations/versions/049_service_request_dynamic_status.sql`
+- `itoms/services/system_settings.py`
+- `itoms/web/system_settings.py`
+- `itoms/templates/admin/system_settings.html`
+- `itoms/services/approvals.py`
+- `itoms/services/service_requests.py`
+- `itoms/web/service_requests.py`
+- `itoms/templates/base.html`
+- `itoms/templates/service_requests/detail.html`
+- `itoms/static/css/app.css`
+- `tests/test_system_settings.py`
+- `tests/integration/test_system_settings_mysql.py`
 
-## Acceptance criteria
-- System Settings navigation points to a real route and is appropriately permission-gated.
-- Supported configuration sections are usable and persisted.
-- Unauthorized access/mutation is denied.
-- Configuration changes are audited and validated.
-- Tests and CI evidence are documented; no claims of manual verification without evidence.
+## Security and design constraints
 
-## Current limitation
-Repository contents could not be comprehensively enumerated through the available GitHub connector in this task. Only selected files were inspected. Code implementation and branch tests have therefore not been performed yet.
+- Flask/Jinja2 + Bootstrap + modular application structure; native parameterized MySQL SQL; no ORM.
+- Every settings read/mutation rechecks `system.settings.manage` server-side using the existing transaction-bound authorization service.
+- POST mutations require CSRF.
+- Audit records are inserted in the same transaction as configuration changes.
+- Admin configuration is direct; no second-Admin approval requirement.
+- Module disabling hides navigation and blocks mapped authenticated routes; it does not delete business data.
+- Shared Notifications and Approvals are core modules and cannot be disabled.
+
+## Runtime adoption boundary
+
+Service Requests now consumes its configured workflow and notification rules. The existing approval engine consumes Change and Release policies. The generic workflow, taxonomy and notification-rule service APIs are available for other modules to adopt incrementally; creating an unused registry record does not silently rewrite another module's existing business workflow or category table. Existing module-specific data is preserved.
+
+## Verification plan
+
+- Python unit and route-boundary tests.
+- MySQL integration tests for hierarchy, audit, workflow transitions, event routing, approval policy enforcement, module activation and authorization denial.
+- GitHub Actions: Python compilation, full pytest, pip-audit, Bandit, MySQL 8.4 migrations twice and integration suite.
+- Manual browser/responsive/keyboard/screen-reader/WCAG 2.2 AA checks remain separate and require human verification.
+
+## Acceptance criteria checklist
+
+- [x] Settings navigation is permission-aware and route is secured.
+- [x] Supported configuration sections have persisted MySQL schema and administrative controls.
+- [x] Module availability affects navigation and mapped route access.
+- [x] Service Request runtime consumes configured statuses/transitions.
+- [x] Service Request events consume configured notification rules.
+- [x] Change/Release approval creation enforces enabled configured policies.
+- [x] Unauthorized access/mutation is denied by server-side authorization.
+- [x] Mutations are CSRF-protected and audit writes are transactional.
+- [ ] CI passes on the final feature-branch head.
+- [ ] Manual browser/accessibility acceptance completed.
+
+Do not close Issue #24 or claim production-ready acceptance until the CI and manual gates above have been checked.
