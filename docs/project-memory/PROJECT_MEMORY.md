@@ -623,3 +623,15 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - CI run [46472832807](https://github.com/crystal-qazi/itoms/actions/runs/46472832807) passed both jobs: 271 Python tests passed (90 skipped), 90 MySQL integration tests passed, and all 49 migrations applied twice idempotently. Dependency and high-severity Bandit checks passed.
 - Manual browser/responsive, keyboard, screen-reader and WCAG 2.2 AA acceptance remains pending. Issue #24 remains open until those checks are performed.
 - No application code was merged to `main`; no production deployment or production data operation occurred.
+
+
+## 2026-12-01 — Separate Hatchable implementation started
+
+- The user approved a separate Hatchable implementation of ITOMS using Hatchable's JavaScript/V8 and managed PostgreSQL runtime. This does **not** replace or change the canonical Flask/MySQL private-intranet application.
+- Hatchable project `ITOMS — Hatchable Preview` (`proj_29qBb1uB57wX`) is deployed at https://itoms-hatchable.hatchable.site, latest version 3, personal/private.
+- v3 establishes invite-only end-user authentication, PostgreSQL foundation and seeded catalogue (8 teams, 23 modules, 6 roles, 187 permissions), employee/role/permission records, owner-gated invitations/directory/settings APIs, work-item creation/listing/comments/status history and audit events, plus a Bootstrap live-data shell. The synthetic dashboard summary API was removed.
+- Verification: database schema and seed counts inspected; health endpoint returned 200; anonymous user endpoint returned 401; non-admin collaborator was denied owner directory endpoint with 403; owner/admin directory, invitations and settings endpoints returned 200. A provisioning query bug against Hatchable's `invited_users` schema was fixed before v3.
+- **Not complete:** no real staff login/invite browser journey has been verified; no custom login page; admin UI is incomplete; most Blueprint domain modules are not yet implemented as distinct functional modules; no full accessibility, security or end-to-end suite; Hatchable source files are not yet mirrored into GitHub. Do not call this a complete ITOMS application.
+- Hatchable visibility remains personal/private. Its platform sign-in wall blocks ordinary visitors. Public visibility is a deliberate human console action and was not approved. Because the canonical Blueprint requires private hospital intranet/no direct public exposure, keep this separate deployment on synthetic data pending an explicit security decision.
+- Detailed evidence and pending scope: [HATCHABLE_IMPLEMENTATION_2026-12-01.md](./HATCHABLE_IMPLEMENTATION_2026-12-01.md).
+- Canonical Flask/MySQL production architecture and existing implementation branch were not changed by this Hatchable work.
