@@ -1,5 +1,6 @@
 """ITOMS application package."""
 import ipaddress
+import secrets
 from flask import Flask, g, session, request, redirect, url_for, send_from_directory, abort, current_app
 
 from itoms.config import Config
@@ -17,7 +18,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     config_class.validate(app.config)
     app.config.setdefault("SESSION_COOKIE_HTTPONLY", True)
     app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
-    app.config.setdefault("SESSION_COOKIE_SECURE", not app.config.get("TESTING", False))
+    app.config.setdefault("SESSION_COOKIE_SECURE", (not app.config.get("TESTING", False) and app.config.get("ENVIRONMENT") != "development"))
     app.config.setdefault("PERMANENT_SESSION_LIFETIME", 3600)
     app.config.setdefault("MAX_CONTENT_LENGTH", 1024 * 1024)
     configure_logging(app.config.get("LOG_LEVEL", "INFO"))
@@ -61,7 +62,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
             session["account_id"] = identity.account_id
             session["must_change_password"] = False
             session["mfa_setup_required"] = False
-            session.setdefault("csrf_token", __import__("secrets").token_urlsafe(32))
+            session.setdefault("csrf_token", secrets.token_urlsafe(32))
             from itoms.services.audit import record_event
             record_event(
                 actor_employee_id=identity.employee_id,
