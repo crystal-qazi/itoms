@@ -14,8 +14,7 @@ CREATE TABLE IF NOT EXISTS document_folders (
     INDEX idx_document_folder_parent (parent_folder_id, folder_id),
     INDEX idx_document_folder_owner (owner_employee_id, folder_id),
     CONSTRAINT fk_document_folder_parent
-        FOREIGN KEY (parent_folder_id) REFERENCES document_folders(folder_id)
-        ON DELETE CASCADE,
+        FOREIGN KEY (parent_folder_id) REFERENCES document_folders(folder_id),
     CONSTRAINT fk_document_folder_owner
         FOREIGN KEY (owner_employee_id) REFERENCES employees(employee_id),
     CONSTRAINT fk_document_folder_creator
