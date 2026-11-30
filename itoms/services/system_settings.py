@@ -677,3 +677,28 @@ def list_workflow_configuration(*, module_key: str, workflow_key: str) -> dict[s
     finally:
         cur.close()
         conn.close()
+
+
+def list_enabled_module_keys() -> set[str]:
+    """Return enabled module keys for navigation and request routing."""
+    conn, cur = _transaction()
+    try:
+        cur.execute("SELECT module_key FROM system_modules WHERE is_enabled=TRUE")
+        return {str(row["module_key"]) for row in cur.fetchall()}
+    finally:
+        cur.close()
+        conn.close()
+
+
+def module_is_enabled(module_key: str) -> bool:
+    """Fail closed for unknown module keys; core module state is migration-seeded."""
+    if module_key not in MODULE_KEYS:
+        return False
+    conn, cur = _transaction()
+    try:
+        cur.execute("SELECT is_enabled FROM system_modules WHERE module_key=%s", (module_key,))
+        row = cur.fetchone()
+        return bool(row and row["is_enabled"])
+    finally:
+        cur.close()
+        conn.close()
