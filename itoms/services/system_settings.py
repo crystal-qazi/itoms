@@ -562,9 +562,16 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
     module = _identifier(module_key, "Module key")
     request_key = _identifier(request_type, "Request type", 80)
     name = _text(policy_name, "Policy name", 150)
+    try:
+        minimum = int(min_approvers)
+        maximum = int(max_approvers)
+    except (TypeError, ValueError):
+        raise SystemSettingsError("Approval limits must be whole numbers from 1 to 10.") from None
     if (not isinstance(is_enabled, bool) or not isinstance(sequential, bool)
-            or not 1 <= int(min_approvers) <= int(max_approvers) <= 10):
+            or not 1 <= minimum <= maximum <= 10):
         raise SystemSettingsError("Approval limits must be between 1 and 10, with minimum not exceeding maximum.")
+    if not sequential:
+        raise SystemSettingsError("Only sequential approvals are supported by the current approval engine.")
     role_id = _positive_id(approver_role_id, "Approver role ID") if approver_role_id else None
     conn, cur = _transaction()
     try:
@@ -583,7 +590,7 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
                 min_approvers=VALUES(min_approvers),max_approvers=VALUES(max_approvers),
                 sequential=VALUES(sequential),allow_self_approval=FALSE,
                 approver_role_id=VALUES(approver_role_id),updated_by=VALUES(updated_by)""",
-            (module, request_key, name, is_enabled, int(min_approvers), int(max_approvers),
+            (module, request_key, name, is_enabled, minimum, maximum,
              sequential, role_id, actor_employee_id, actor_employee_id),
         )
         cur.execute("SELECT policy_id FROM system_approval_policies WHERE module_key=%s AND request_type=%s",
@@ -591,8 +598,8 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
         policy_id = int(cur.fetchone()["policy_id"])
         _audit(cur, actor_employee_id, "SYSTEM_APPROVAL_POLICY_SAVED", "system_approval_policy",
                str(policy_id), {"module_key": module, "request_type": request_key,
-                                "is_enabled": is_enabled, "min_approvers": int(min_approvers),
-                                "max_approvers": int(max_approvers), "sequential": sequential,
+                                "is_enabled": is_enabled, "min_approvers": minimum,
+                                "max_approvers": maximum, "sequential": sequential,
                                 "allow_self_approval": False, "approver_role_id": role_id})
         conn.commit()
         return policy_id
