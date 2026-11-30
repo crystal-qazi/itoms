@@ -74,7 +74,7 @@ def workflow_fixture():
         permissions = (
             "change.create", "change.read", "change.update",
             "release.create", "release.read", "release.update",
-            "approvals.create", "sqa.signoff.create",
+            "approvals.create", "system.settings.manage", "sqa.signoff.create",
             "sqa.plan.create", "sqa.plan.read", "sqa.plan.update",
             "sqa.case.create", "sqa.execution.create", "sqa.defect.create",
             "sqa.defect.update", "sqa.signoff.read",
@@ -212,6 +212,7 @@ def workflow_fixture():
             cur.execute(f"DELETE FROM release_change_links WHERE release_id IN ({marks})", release_ids)
             cur.execute(f"DELETE FROM software_releases WHERE release_id IN ({marks})", release_ids)
 
+        cur.execute("DELETE FROM system_approval_policies WHERE created_by=%s", (requester,))
         cur.execute(
             "SELECT change_id FROM change_records WHERE requested_by=%s",
             (requester,),
@@ -1243,3 +1244,42 @@ def test_engineering_tasks_enforce_department_and_team_scope(workflow_fixture):
         new_status="READY",
     )
     assert get_task_detail(actor_employee_id=data["approver_one"], task_id=task_id)["status"] == "READY"
+
+
+def test_change_approval_policy_enforces_approver_count(workflow_fixture):
+    from itoms.services.change_management import ChangeError, transition_change
+    from itoms.services.system_settings import save_approval_policy
+
+    data = workflow_fixture
+    change_id = _create_change(data)
+    save_approval_policy(
+        actor_employee_id=data["requester"], module_key="changes",
+        request_type="CHANGE", policy_name="Two change approvers",
+        is_enabled=True, min_approvers=2, max_approvers=2, sequential=True,
+    )
+    with pytest.raises(ChangeError, match="requires 2 to 2 approvers"):
+        transition_change(
+            actor_employee_id=data["requester"], change_id=change_id,
+            new_status="SUBMITTED", approver_employee_ids=[data["approver_one"]],
+        )
+
+
+def test_release_approval_policy_enforces_approver_count(workflow_fixture):
+    from itoms.services.release_management import ReleaseError, transition_release
+    from itoms.services.system_settings import save_approval_policy
+
+    data = workflow_fixture
+    release_id = _create_release(data)
+    transition_release(actor_employee_id=data["requester"], release_id=release_id, new_status="IN_TEST")
+    transition_release(actor_employee_id=data["requester"], release_id=release_id, new_status="READY")
+    save_approval_policy(
+        actor_employee_id=data["requester"], module_key="releases",
+        request_type="RELEASE", policy_name="Two release approvers",
+        is_enabled=True, min_approvers=2, max_approvers=2, sequential=True,
+    )
+    with pytest.raises(ReleaseError, match="requires 2 to 2 approvers"):
+        transition_release(
+            actor_employee_id=data["requester"], release_id=release_id,
+            new_status="REQUEST_APPROVAL", approver_employee_ids=[data["approver_one"]],
+            approval_reason="Approval count policy integration test",
+        )
