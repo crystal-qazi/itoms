@@ -6,15 +6,13 @@ from flask import Blueprint, current_app, flash, g, redirect, render_template, r
 from itoms.services.auth import authenticate, revoke_session, change_password, AuthenticationError, begin_totp_enrollment, get_pending_totp_enrollment, confirm_totp_enrollment
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/auth")
-LOGIN_TEMPLATE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ITOMS Sign in</title></head><body><main><h1>ITOMS</h1><h2>Sign in</h2>{% with messages=get_flashed_messages() %}{% for message in messages %}<p role="alert">{{ message }}</p>{% endfor %}{% endwith %}<form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><label>Username <input name="username" autocomplete="username" required maxlength="120"></label><label>Password <input type="password" name="password" autocomplete="current-password" required></label><label>Authenticator code <input name="otp_code" inputmode="text" pattern="[A-Za-z0-9]{6,10}" maxlength="10" autocomplete="one-time-code"></label><button type="submit">Sign in</button></form></main></body></html>"""
-
 @auth_bp.route("/login", methods=["GET", "POST"])
 def login():
     if current_app.config.get("AUTH_BYPASS", False):
         return redirect(url_for("auth.home"))
     csrf = session.setdefault("csrf_token", secrets.token_urlsafe(32))
     if request.method == "GET":
-        return render_template_string(LOGIN_TEMPLATE, csrf_token=csrf)
+        return render_template("auth/login.html", csrf_token=csrf)
     supplied = request.form.get("csrf_token", "")
     if not hmac.compare_digest(str(csrf), str(supplied)):
         return "Invalid request token", 400
@@ -106,7 +104,7 @@ def change_password_route():
         return redirect(url_for("auth.login"))
     csrf = session.setdefault("csrf_token", secrets.token_urlsafe(32))
     if request.method == "GET":
-        return render_template_string("""<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Change password</title><h1>Change password</h1><form method="post"><input type="hidden" name="csrf_token" value="{{ csrf }}"><label>Current password <input type="password" name="current_password" autocomplete="current-password" required></label><label>New password <input type="password" name="new_password" autocomplete="new-password" required minlength="12"></label><button type="submit">Change password</button></form></html>""", csrf=csrf)
+        return render_template("auth/change_password.html", csrf_token=csrf, must_change_password=bool(session.get("must_change_password")))
     if not hmac.compare_digest(str(csrf), str(request.form.get("csrf_token", ""))):
         return "Invalid request token", 400
     try:
