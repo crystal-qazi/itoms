@@ -85,6 +85,7 @@ def settings_admin(mysql_app):
     cleanup = get_connection()
     cursor = cleanup.cursor()
     try:
+        cursor.execute("UPDATE system_modules SET updated_by=NULL WHERE updated_by=%s", (employee_id,))
         cursor.execute("SELECT request_id FROM service_requests WHERE created_by=%s", (employee_id,))
         request_ids = [int(row[0]) for row in cursor.fetchall()]
         if request_ids:
@@ -358,7 +359,7 @@ def test_service_request_uses_admin_configured_workflow(settings_admin):
     config = list_workflow_configuration(
         module_key="service_requests", workflow_key="service_request"
     )
-    open_id = next(int(row["status_id"]) for row in config["statuses"] if row["status_key"] == "open")
+    open_id = next(int(row["status_id"]) for row in config["statuses"] if row["status_key"].upper() == "OPEN")
     create_workflow_transition(
         actor_employee_id=actor, workflow_id=workflow_id,
         from_status_id=open_id, to_status_id=progress_id, action_key="start",
