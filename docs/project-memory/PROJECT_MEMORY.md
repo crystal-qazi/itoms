@@ -604,3 +604,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 
 - GitHub Actions run [46416724078](https://github.com/crystal-qazi/itoms/actions/runs/46416724078) for test commit `ab23ddb903b1b255600f600bb1ce664334522184` passed the `python-quality` job, which includes the full pytest suite. The MySQL migration/integration job was still running at the time of this update, so the overall workflow is not yet recorded as passed.
 - An earlier route-only intermediate commit failed its Python test job because the referenced Jinja templates were not yet present in that intermediate tree; the complete implementation and test commit subsequently passed Python quality.
+
+
+## 2026-11-30 — System Settings priority kickoff
+
+- Recommended next implementation priority is System Settings / System Administration, based on Blueprint Section 12 and the disabled navigation placeholder.
+- GitHub tracking issue opened: https://github.com/crystal-qazi/itoms/issues/24.
+- Implementation plan recorded on `feature/itoms-foundation` in `docs/administration/SYSTEM_SETTINGS_IMPLEMENTATION_PLAN.md`, commit `458153ff0f67be4d12955b12b1acb28e38569788`; branch status update commit `162f23ccc606a4a05e5023a11b13417dc8cb60cb`.
+- Scope includes settings dashboard, module configuration, categories/subcategories, workflows/statuses/transitions, permission integration, notification rules, approval configurations and audit logging. Server-side authorization, transactional changes, tests and accessible UI are required.
+- Code implementation has not yet started due to limited repository enumeration/inspection capability via the available GitHub connector. No app code, migrations, tests, branch merge or deployment occurred.
