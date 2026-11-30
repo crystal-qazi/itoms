@@ -1,7 +1,6 @@
 """Audited System Settings configuration management."""
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
 from itoms.db.connection import get_connection
@@ -173,7 +172,7 @@ def create_category(*, actor_employee_id: int, module_key: str, category_name: s
     module_key = _identifier(module_key, "Module key")
     name = _text(category_name, "Category name", 120)
     description = _text(description, "Description", 500, required=False)
-    parent_id = _positive_id(parent_category_id, "Parent category ID") if parent_category_id else None
+    parent_id = _positive_id(parent_category_id, "Parent category ID") if parent_category_id is not None else None
     conn, cur = _transaction()
     try:
         _authorized(cur, actor_employee_id)
@@ -578,7 +577,7 @@ def save_approval_policy(*, actor_employee_id: int, module_key: str, request_typ
         raise SystemSettingsError("Approval limits must be between 1 and 10, with minimum not exceeding maximum.")
     if not sequential:
         raise SystemSettingsError("Only sequential approvals are supported by the current approval engine.")
-    role_id = _positive_id(approver_role_id, "Approver role ID") if approver_role_id else None
+    role_id = _positive_id(approver_role_id, "Approver role ID") if approver_role_id not in (None, "") else None
     conn, cur = _transaction()
     try:
         _authorized(cur, actor_employee_id)
