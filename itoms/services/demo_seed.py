@@ -9,6 +9,8 @@ def seed_demo_data():
         raise ValueError("Set ITOMS_ENVIRONMENT=development before seeding.")
     if cfg.get("DB_NAME") != "itoms_dev":
         raise ValueError("Demo seeding is restricted to itoms_dev.")
+    if str(cfg.get("DB_HOST", "")).strip().lower() not in {"127.0.0.1", "localhost", "::1"}:
+        raise ValueError("Demo seeding is restricted to a loopback MySQL host.")
     conn = get_connection()
     cur = conn.cursor()
     counts = {"departments": 0, "teams": 0, "employees": 0,
