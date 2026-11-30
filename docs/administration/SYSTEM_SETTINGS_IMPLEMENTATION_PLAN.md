@@ -1,6 +1,6 @@
 # System Settings / System Administration — Implementation Plan
 
-**Status:** Implemented on `feature/itoms-foundation`; CI and manual acceptance verification pending  
+**Status:** Implemented on `feature/itoms-foundation`; automated CI passed; manual browser/accessibility acceptance pending  
 **Blueprint:** Master Requirements & System Blueprint, Section 12  
 **Tracking issue:** #24 — https://github.com/crystal-qazi/itoms/issues/24
 
@@ -63,7 +63,7 @@ Service Requests now consumes its configured workflow and notification rules. Th
 - [x] Change approval creation enforces enabled configured policies.
 - [x] Unauthorized access/mutation is denied by server-side authorization.
 - [x] Mutations are CSRF-protected and audit writes are transactional.
-- [ ] CI passes on the final feature-branch head.
+- [x] CI passes on the final feature-branch head (run [46472557635](https://github.com/crystal-qazi/itoms/actions/runs/46472557635)).
 - [ ] Manual browser/accessibility acceptance completed.
 
 Do not close Issue #24 or claim production-ready acceptance until the CI and manual gates above have been checked.
