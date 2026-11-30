@@ -137,7 +137,7 @@ def test_approval_policy_is_limited_to_supported_workflows(monkeypatch):
         system_settings, "_transaction",
         lambda: pytest.fail("database must not be opened for unsupported approval module"),
     )
-    with pytest.raises(system_settings.SystemSettingsError, match="Change and Release"):
+    with pytest.raises(system_settings.SystemSettingsError, match="Change Management only"):
         system_settings.save_approval_policy(
             actor_employee_id=9, module_key="service_requests", request_type="SERVICE_REQUEST",
             policy_name="Request approval", is_enabled=True, min_approvers=1,
