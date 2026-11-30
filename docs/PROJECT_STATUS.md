@@ -140,3 +140,13 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Preserved existing route behavior, CSRF fields, username/password/OTP inputs, current/new password autocomplete hints, and the 12-character minimum. No authentication, password policy, or authorization logic was changed.
 - Added rendered-page regression tests for the login and forced password-set pages, including stylesheet and key form attributes.
 - Browser visual verification and automated test execution have not yet been performed in this task. The implementation is on `feature/itoms-foundation`; no application code was merged to `main`.
+
+
+## MFA enrollment and recovery page styling — 2026-11-30
+
+- User identified that `/auth/mfa/enroll` still had no CSS after the login/password styling update. Inspection confirmed both the MFA enrollment state and post-confirmation recovery-code state were inline HTML strings, bypassing the shared authentication layout.
+- Replaced both inline pages with reusable Jinja templates: `itoms/templates/auth/mfa_enroll.html` and `itoms/templates/auth/mfa_recovery_codes.html`. They extend the shared authentication base and load the existing local Bootstrap/application/auth stylesheets.
+- Added responsive MFA styling for the setup steps, manual TOTP key and provisioning URI, six-digit verification input, and one-time recovery-code grid. The recovery page clearly warns that codes are single-use and displayed only once. No QR generation, new authentication behavior, or MFA policy was introduced.
+- Preserved the existing CSRF validation, enrollment start/confirm actions, TOTP service calls, and recovery-code generation. Removed the now-unused `render_template_string` import from `itoms/web/auth.py`.
+- Added regression tests for the initial enrollment state, pending-secret verification state, and recovery-code result page in `tests/test_auth_pages.py`.
+- Automated tests and browser visual verification have not yet been performed for this change; GitHub Actions status must be checked before claiming CI success. Implementation remains on `feature/itoms-foundation`; no application code was merged to `main`.
