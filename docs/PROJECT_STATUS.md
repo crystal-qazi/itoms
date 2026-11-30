@@ -156,3 +156,10 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 
 - GitHub Actions run [46416724078](https://github.com/crystal-qazi/itoms/actions/runs/46416724078) on test commit `ab23ddb903b1b255600f600bb1ce664334522184` completed the `python-quality` job successfully, including the full pytest suite. The `mysql-migrations` job was still in progress at the time of this update; do not yet claim the full workflow passed.
 - The route-only intermediate commit `c4744c8a292c62d6511a438e04314e529e37e4e7` had an expected transient test failure because the new templates had not yet been added at that intermediate point. The later complete implementation/test commit is the one with the passing Python-quality job.
+
+
+## System Settings / System Administration — 2026-11-30
+
+- Following the prioritized recommendation, implementation tracking was opened as issue [#24](https://github.com/crystal-qazi/itoms/issues/24).
+- Added `docs/administration/SYSTEM_SETTINGS_IMPLEMENTATION_PLAN.md` on `feature/itoms-foundation` (commit `458153ff0f67be4d12955b12b1acb28e38569788`). It defines scope, reuse/security constraints, test strategy and acceptance criteria based on Blueprint Section 12.
+- **Implementation has not yet begun.** Available GitHub connector inspection was limited and could not reliably enumerate the repository's route/service/migration patterns; no code, migration or tests were changed. Further code work requires deeper repository access/inspection.
