@@ -23,6 +23,13 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.config.setdefault("MAX_CONTENT_LENGTH", 1024 * 1024)
     configure_logging(app.config.get("LOG_LEVEL", "INFO"))
 
+    @app.get("/")
+    def application_entry():
+        """Send visitors to sign-in; keep an authenticated session on the dashboard."""
+        if g.account_id:
+            return redirect(url_for("auth.home"))
+        return redirect(url_for("auth.login"))
+
     @app.get("/service-worker.js")
     def service_worker():
         """Serve the shell-only worker at the application root scope."""
