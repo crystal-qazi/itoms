@@ -66,6 +66,54 @@ def _load_authorized_plan(cur, actor_employee_id: int, permission: str, plan_id:
     return plan
 
 
+def list_test_plans_page(*, actor_employee_id: int, page: int = 1, page_size: int = 20):
+    """Return one page of authorized plans, applying pagination after scope filtering."""
+    if isinstance(page, bool) or not isinstance(page, int) or page < 1:
+        raise SQAError("Page number must be a positive integer.")
+    if isinstance(page_size, bool) or not isinstance(page_size, int) or not 1 <= page_size <= 100:
+        raise SQAError("Page size must be between 1 and 100.")
+
+    first_visible = (page - 1) * page_size
+    visible_before_page = 0
+    visible = []
+    has_next = False
+    batch_size = 200
+    raw_offset = 0
+    while True:
+        conn = get_connection()
+        cur = conn.cursor(dictionary=True)
+        try:
+            cur.execute("""SELECT p.test_plan_id,p.plan_key,p.release_key,p.title,p.status,p.created_by,
+                p.created_at,e.department_id,m.team_id
+                FROM sqa_test_plans p JOIN employees e ON e.employee_id=p.created_by
+                LEFT JOIN employee_team_memberships m ON m.employee_id=e.employee_id AND m.is_primary=TRUE
+                ORDER BY p.created_at DESC,p.test_plan_id DESC LIMIT %s OFFSET %s""",
+                (batch_size, raw_offset))
+            rows = cur.fetchall()
+        finally:
+            cur.close()
+            conn.close()
+        if not rows:
+            break
+        for row in rows:
+            if not has_permission(actor_employee_id, "sqa.plan.read", _plan_context(row)):
+                continue
+            if visible_before_page < first_visible:
+                visible_before_page += 1
+                continue
+            if len(visible) == page_size:
+                has_next = True
+                break
+            visible.append(row)
+            visible_before_page += 1
+        if has_next or len(rows) < batch_size:
+            break
+        raw_offset += len(rows)
+
+    return {"plans": visible, "page": page, "page_size": page_size,
+            "has_prev": page > 1, "has_next": has_next}
+
+
 def list_test_plans(*, actor_employee_id: int):
     """Return every plan visible to the actor, filtering in bounded batches."""
     visible = []
@@ -374,6 +422,11 @@ def record_release_signoff(*, actor_employee_id: int, release_key: str, decision
         release = cur.fetchone()
         if not release:
             raise SQAError("Release record not found.")
+        cur.execute("SELECT is_active FROM employees WHERE employee_id=%s FOR UPDATE", (actor_employee_id,))
+        signer = cur.fetchone()
+        if not signer or not signer["is_active"]:
+            raise SQAError("An active employee account is required to record SQA sign-off.")
+
         release_team_id = (
             release["owner_team_id"]
             if release["service_department_id"] == release["department_id"]
@@ -412,7 +465,8 @@ def record_release_signoff(*, actor_employee_id: int, release_key: str, decision
         if decision == "APPROVED":
             cur.execute(
                 """SELECT test_plan_id FROM sqa_test_plans
-                   WHERE release_key=%s AND status='COMPLETED'""",
+                   WHERE release_key=%s AND status='COMPLETED'
+                   ORDER BY test_plan_id FOR UPDATE""",
                 (release_key,),
             )
             plans = cur.fetchall()
@@ -467,43 +521,37 @@ def list_sqa_release_signoffs(*, actor_employee_id: int, release_key: str):
 
 def update_defect_status(*, actor_employee_id: int, plan_id: int, defect_id: int,
                          new_status: str):
-    new_status=new_status.strip().upper()
+    new_status = new_status.strip().upper()
     if new_status not in DEFECT_STATUSES:
         raise SQAError("Invalid defect status.")
-    conn=get_connection(); cur=conn.cursor(dictionary=True)
+    conn = get_connection()
+    cur = conn.cursor(dictionary=True)
     try:
-        cur.execute("""SELECT d.defect_id,d.status,p.test_plan_id,p.created_by,
-            e.department_id,m.team_id FROM sqa_defects d
-            JOIN sqa_test_executions x ON x.execution_id=d.execution_id
-            JOIN sqa_test_cases c ON c.test_case_id=x.test_case_id
-            JOIN sqa_test_plans p ON p.test_plan_id=c.test_plan_id
-            JOIN employees e ON e.employee_id=p.created_by
-            LEFT JOIN employee_team_memberships m ON m.employee_id=e.employee_id AND m.is_primary=TRUE
-            WHERE d.defect_id=%s AND p.test_plan_id=%s""",(defect_id,plan_id))
-        snapshot=cur.fetchone()
-        if not snapshot:
+        # Parent-plan-first locking serializes defect changes with sign-off checks.
+        _load_authorized_plan(cur, actor_employee_id, "sqa.defect.update", plan_id)
+        cur.execute(
+            """SELECT d.defect_id,d.status FROM sqa_defects d
+               JOIN sqa_test_executions x ON x.execution_id=d.execution_id
+               JOIN sqa_test_cases c ON c.test_case_id=x.test_case_id
+               WHERE d.defect_id=%s AND c.test_plan_id=%s FOR UPDATE""",
+            (defect_id, plan_id),
+        )
+        defect = cur.fetchone()
+        if not defect:
             raise SQAError("Defect not found in this plan.")
-        context=ResourceContext(owner_employee_id=snapshot["created_by"],
-            team_id=snapshot["team_id"],department_id=snapshot["department_id"],
-            resource_type="sqa_plan",resource_id=str(snapshot["test_plan_id"]))
-        if not has_permission_in_transaction(
-            cur, actor_employee_id, "sqa.defect.update", context,
-            lock_employee_ids=[snapshot["created_by"]],
-        ):
-            raise SQAError("Not authorized to update this defect.")
-        if new_status not in DEFECT_TRANSITIONS.get(snapshot["status"],set()):
+        if new_status not in DEFECT_TRANSITIONS.get(defect["status"], set()):
             raise SQAError("This defect status transition is not allowed.")
-        cur.execute("SELECT status FROM sqa_defects WHERE defect_id=%s FOR UPDATE",(defect_id,))
-        current=cur.fetchone()
-        if not current or current["status"]!=snapshot["status"]:
-            raise SQAError("Defect changed; reload and try again.")
-        cur.execute("UPDATE sqa_defects SET status=%s WHERE defect_id=%s",(new_status,defect_id))
-        cur.execute("""INSERT INTO audit_events
-            (actor_employee_id,event_key,target_type,target_id,outcome)
-            VALUES (%s,'SQA_DEFECT_STATUS_CHANGED','sqa_defect',%s,'SUCCESS')""",
-            (actor_employee_id,str(defect_id)))
+        cur.execute("UPDATE sqa_defects SET status=%s WHERE defect_id=%s", (new_status, defect_id))
+        cur.execute(
+            """INSERT INTO audit_events
+               (actor_employee_id,event_key,target_type,target_id,outcome)
+               VALUES (%s,'SQA_DEFECT_STATUS_CHANGED','sqa_defect',%s,'SUCCESS')""",
+            (actor_employee_id, str(defect_id)),
+        )
         conn.commit()
     except Exception:
-        conn.rollback(); raise
+        conn.rollback()
+        raise
     finally:
-        cur.close(); conn.close()
+        cur.close()
+        conn.close()

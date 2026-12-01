@@ -67,9 +67,12 @@ def _assert_sqa_release_gate(cur, release_key: str):
         raise ReleaseError("SQA gate: unresolved High/Critical defects block release approval.")
 
     cur.execute("""SELECT
-        SUM(CASE WHEN decision='APPROVED' THEN 1 ELSE 0 END),
-        SUM(CASE WHEN decision<>'APPROVED' THEN 1 ELSE 0 END)
-        FROM sqa_release_signoffs WHERE release_key=%s""",(release_key,))
+        SUM(CASE WHEN e.is_active=TRUE AND s.decision='APPROVED' THEN 1 ELSE 0 END),
+        SUM(CASE WHEN e.employee_id IS NULL OR e.is_active<>TRUE OR s.decision<>'APPROVED'
+                 THEN 1 ELSE 0 END)
+        FROM sqa_release_signoffs s
+        LEFT JOIN employees e ON e.employee_id=s.signed_by
+        WHERE s.release_key=%s""",(release_key,))
     approved,rejected=cur.fetchone()
     if not approved or rejected:
         raise ReleaseError("SQA gate: an APPROVED sign-off is required and every recorded sign-off must be APPROVED.")

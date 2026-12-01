@@ -24,3 +24,11 @@ Migrations 021_sqa_release_linkage_permissions.sql and 022_sqa_defect_lifecycle_
 ## Limitations
 
 The current UI supports defect triage/fix/retest/close/reject actions. Approval workflow orchestration, automated test execution, CI ingestion, test evidence file attachments, and SQA reporting are not yet implemented. The schema stores one current sign-off per release/employee; a later decision by the same employee replaces their earlier decision and is audited.
+
+
+## Authorization, pagination and sign-off concurrency
+
+- The SQA plan list applies authorization filtering before page boundaries. Out-of-scope plans do not consume visible page slots; pagination scans the ordered result in bounded database batches and returns only the requested page plus a next-page indicator.
+- Release sign-off locks the active signer row and release row, revalidates the release lifecycle, and locks linked completed plan rows in stable ID order before checking test evidence.
+- Defect lifecycle updates lock the parent test plan before locking/updating the defect. This uses the same plan-first ordering as sign-off readiness checks, so a concurrent defect transition cannot race the readiness snapshot.
+- The release transition gate counts only sign-offs by currently active employees. An inactive or missing signer is treated as invalid and blocks the release gate until an active authorized employee records a valid sign-off.

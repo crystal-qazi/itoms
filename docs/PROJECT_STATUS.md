@@ -181,3 +181,12 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Fixed six defects found by QA, each with regression tests: tablet-width horizontal overflow; ungated "Employee Directory"/"Role Permissions" nav links (now permission-gated and fail-closed); CSP blocking Bootstrap inline SVG data-URI icons (select carets invisible); two WCAG contrast failures (muted text, eyebrow links); and the theme toggle's label-in-name mismatch. Full suite green after fixes: 276 passed, 92 skipped.
 - Screen-reader testing is BLOCKED in the QA environment (no assistive software) and remains an open acceptance item; production SMTP, real mobile devices and non-Chromium browsers were not tested.
 - Full record: `docs/administration/SYSTEM_SETTINGS_VALIDATION_2026-12-01.md`. Work remains on `feature/itoms-foundation`; nothing was merged to `main` and nothing was deployed.
+
+
+## SQA authorization and release-signoff hardening — 2026-12-01
+
+- Added authorization-aware SQA plan pagination: database batches are scope-filtered before page boundaries, so hidden plans cannot consume visible page slots. The UI exposes previous/next navigation.
+- Hardened sign-off transactions by locking and validating the active signer, locking the release row and rechecking lifecycle state, then locking linked completed plans in deterministic order before checking readiness.
+- Defect lifecycle changes now lock the parent plan before the defect row, matching sign-off evidence lock ordering and preventing concurrent defect updates from racing sign-off readiness checks.
+- Release approval gate counts only active employees' APPROVED sign-offs; historical sign-offs by inactive/missing employees fail closed.
+- Added unit and MySQL integration regressions for visible-page correctness and inactive signer denial. CI verification is pending; do not treat this change as accepted until both Python and MySQL 8.4 jobs pass.

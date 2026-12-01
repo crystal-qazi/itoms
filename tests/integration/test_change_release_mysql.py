@@ -1283,3 +1283,65 @@ def test_release_approval_policy_enforces_approver_count(workflow_fixture):
             new_status="REQUEST_APPROVAL", approver_employee_ids=[data["approver_one"]],
             approval_reason="Approval count policy integration test",
         )
+
+
+def test_sqa_plan_pagination_filters_scope_before_page_limit(workflow_fixture):
+    from itoms.services.sqa import create_test_plan, list_test_plans_page
+
+    data = workflow_fixture
+    visible_plan_id = create_test_plan(
+        actor_employee_id=data["requester"],
+        title="Authorized SQA plan survives pagination",
+        scope_description="Verify filtering is applied before visible-page boundaries.",
+        release_key=None,
+    )
+    conn = _db()
+    cur = conn.cursor()
+    try:
+        for index in range(3):
+            cur.execute(
+                """INSERT INTO sqa_test_plans
+                   (plan_key,release_key,title,scope_description,created_by,status)
+                   VALUES (%s,NULL,%s,%s,%s,'ACTIVE')""",
+                (f"SQA-HIDDEN-{data['suffix']}-{index}",
+                 f"Out-of-scope plan {index}", "Must not consume an authorized page slot.",
+                 data["outsider"]),
+            )
+        cur.execute(
+            """UPDATE sqa_test_plans SET created_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 MINUTE)
+               WHERE created_by=%s""",
+            (data["outsider"],),
+        )
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+    result = list_test_plans_page(actor_employee_id=data["requester"], page=1, page_size=1)
+    assert [row["test_plan_id"] for row in result["plans"]] == [visible_plan_id]
+    assert result["has_next"] is False
+
+
+def test_sqa_signoff_rejects_inactive_employee(workflow_fixture):
+    from itoms.services.sqa import SQAError, record_release_signoff
+    from itoms.services.release_management import transition_release
+
+    data = workflow_fixture
+    release_id = _create_release(data)
+    transition_release(actor_employee_id=data["requester"], release_id=release_id, new_status="IN_TEST")
+    conn = _db()
+    cur = conn.cursor()
+    try:
+        cur.execute("UPDATE employees SET is_active=FALSE WHERE employee_id=%s", (data["approver_one"],))
+        cur.execute("SELECT release_key FROM software_releases WHERE release_id=%s", (release_id,))
+        release_key = cur.fetchone()[0]
+        conn.commit()
+    finally:
+        cur.close()
+        conn.close()
+
+    with pytest.raises(SQAError, match="active employee account"):
+        record_release_signoff(
+            actor_employee_id=data["approver_one"], release_key=release_key,
+            decision="APPROVED", comments="Inactive signer must be denied.",
+        )

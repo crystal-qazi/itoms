@@ -11,7 +11,7 @@ from itoms.services.authorization import ResourceContext, has_permission
 from itoms.services.sqa import (
     SQAError, add_test_case, complete_test_plan, create_defect, create_test_plan,
     get_test_plan, list_sqa_release_signoffs, list_test_plans, record_execution,
-    record_release_signoff, update_defect_status,
+    record_release_signoff, update_defect_status, list_test_plans_page,
 )
 
 sqa_bp = Blueprint("sqa", __name__, url_prefix="/sqa")
@@ -64,7 +64,12 @@ def index():
     releases=_release_choices()
     signoff_releases=[row for row in releases if row["can_signoff"]]
     can_signoff=bool(signoff_releases)
-    return render_template("sqa/index.html",plans=list_test_plans(actor_employee_id=g.employee_id),
+    try:
+        page = max(1, int(request.args.get("page", "1")))
+    except (TypeError, ValueError):
+        page = 1
+    plan_page = list_test_plans_page(actor_employee_id=g.employee_id, page=page, page_size=20)
+    return render_template("sqa/index.html", plans=plan_page["plans"], plan_page=plan_page,
         releases=releases,signoff_releases=signoff_releases,can_create=can_create,can_signoff=can_signoff,
         csrf_token_value=session.get("csrf_token",""))
 

@@ -112,3 +112,17 @@ def test_sqa_plan_readiness_rejects_unresolved_high_critical_defects():
         assert "High/Critical" in str(exc)
     else:
         raise AssertionError("Unresolved High/Critical defects must block plan completion")
+
+
+def test_release_gate_does_not_accept_signoff_from_inactive_employee():
+    from itoms.services.release_management import ReleaseError, _assert_sqa_release_gate
+
+    cursor = GateCursor([(1,), (1,), (0,), (0,), (0, 1)])
+    try:
+        _assert_sqa_release_gate(cursor, "REL-INACTIVE-SIGNER")
+    except ReleaseError as exc:
+        assert "every recorded sign-off" in str(exc)
+    else:
+        raise AssertionError("An inactive employee's historical sign-off must not satisfy the release gate")
+    assert "LEFT JOIN employees" in cursor.statements[-1][0]
+    assert "e.is_active=TRUE" in cursor.statements[-1][0]
