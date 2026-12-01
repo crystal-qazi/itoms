@@ -253,7 +253,7 @@ def workflow_fixture():
             cur.execute(f"DELETE FROM incident_comments WHERE ticket_id IN ({incident_marks})", incident_ids)
             cur.execute(f"DELETE FROM incident_activity WHERE ticket_id IN ({incident_marks})", incident_ids)
             cur.execute(f"DELETE FROM incident_tickets WHERE ticket_id IN ({incident_marks})", incident_ids)
-        cur.execute("SELECT test_plan_id FROM sqa_test_plans WHERE created_by=%s", (requester,))
+        cur.execute(f"SELECT test_plan_id FROM sqa_test_plans WHERE created_by IN ({marks})", ids)
         sqa_plan_ids = [int(row[0]) for row in cur.fetchall()]
         if sqa_plan_ids:
             sqa_marks = ",".join(["%s"] * len(sqa_plan_ids))
@@ -1309,8 +1309,8 @@ def test_sqa_plan_pagination_filters_scope_before_page_limit(workflow_fixture):
             )
         cur.execute(
             """UPDATE sqa_test_plans SET created_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 1 MINUTE)
-               WHERE created_by=%s""",
-            (data["outsider"],),
+               WHERE plan_key LIKE %s""",
+            (f"SQA-HIDDEN-{data['suffix']}-%",),
         )
         conn.commit()
     finally:
