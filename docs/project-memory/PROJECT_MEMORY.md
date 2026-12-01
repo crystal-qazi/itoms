@@ -647,3 +647,13 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Verification: dry-run has zero hard errors; health 200; anonymous /api/me and bootstrap invitation return 401; malformed bootstrap email returns 400 without creating an invite; uninvited synthetic app user is denied with 403; migrations/tables exist and bootstrap state remains unclaimed. Only logged 500 is the historical v2 invited_users.id error; no new errors in the last-hour log query.
 - Real email-code browser login, first-admin claim and second-user isolation have **not** yet been verified. Project stays personal/private; do not make it public because of the private-intranet architecture requirement. Full role editor and most domain modules remain pending.
 - Detailed findings: [HATCHABLE_IMPLEMENTATION_2026-12-01.md](./HATCHABLE_IMPLEMENTATION_2026-12-01.md).
+
+
+## 2026-12-01 — SQA authorization and release-sign-off hardening
+
+- Completed the pending SQA hardening tranche on `feature/itoms-foundation`: authorization-aware plan pagination, active-signer validation, release/plan row locking, and plan-first defect lifecycle locking to serialize sign-off evidence checks.
+- The release SQA gate now rejects sign-offs from inactive or missing employees; an inactive historical signer no longer satisfies release approval.
+- Implementation commit: `77a035c75dd7c81a2d6098e21cbc180bfb3a4e54`; test-fixture cleanup commit: `7bf7db4352224a60fb1cc50485e0cb9607d36674`; final CI run [46720211491](https://github.com/crystal-qazi/itoms/actions/runs/46720211491) passed: 277 Python tests passed / 94 skipped; 94 MySQL 8.4 integration tests passed; all 49 migrations applied twice idempotently; dependency audit and Bandit gate passed.
+- No schema migration was needed. Manual SQA browser pagination QA, screen-reader testing and wider sustained cross-service concurrency/load testing remain open.
+- Focused record: [SQA_HARDENING_2026-12-01.md](./SQA_HARDENING_2026-12-01.md).
+- User reaffirmed scope: only `main` and `feature/itoms-foundation`; Hatchable preview work is out of scope. Keep application code on the feature branch and canonical project memory on `main`; do not merge the divergent histories without explicit approval.
