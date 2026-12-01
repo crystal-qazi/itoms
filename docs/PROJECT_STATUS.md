@@ -190,3 +190,11 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Defect lifecycle changes now lock the parent plan before the defect row, matching sign-off evidence lock ordering and preventing concurrent defect updates from racing sign-off readiness checks.
 - Release approval gate counts only active employees' APPROVED sign-offs; historical sign-offs by inactive/missing employees fail closed.
 - Added unit and MySQL integration regressions for visible-page correctness and inactive signer denial. CI verification is pending; do not treat this change as accepted until both Python and MySQL 8.4 jobs pass.
+
+### SQA hardening verification — 2026-12-01
+
+- Final implementation is on `feature/itoms-foundation` at commit `7bf7db4352224a60fb1cc50485e0cb9607d36674` (pagination/sign-off changes in `77a035c75dd7c81a2d6098e21cbc180bfb3a4e54`; integration-fixture cleanup in `7bf7db4352224a60fb1cc50485e0cb9607d36674`).
+- GitHub Actions run [46720211491](https://github.com/crystal-qazi/itoms/actions/runs/46720211491) passed both required jobs: Python quality/security (277 passed, 94 skipped), and MySQL 8.4 migrations/integration (all 49 migrations applied twice idempotently; 94 integration tests passed).
+- The first CI attempt exposed only a test-fixture teardown defect: the new out-of-scope pagination fixtures were not deleted before their synthetic employee rows. Fixture cleanup was corrected, the synthetic timestamp update was narrowed to the test's own plan keys, and the complete second CI run passed.
+- No schema migration was needed. No changes were made to `main`, no deployment occurred, and no production data was accessed.
+- Manual browser verification of SQA pagination, screen-reader testing and wider cross-service sustained concurrency/load testing remain open.
