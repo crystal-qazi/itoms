@@ -75,6 +75,27 @@ def test_database_backup_verifies_and_restores_to_empty_isolated_schema(tmp_path
             restore_test(actor_employee_id=actor, backup_id=result["backup_id"],
                          password="integration backup password")
         assert restored["target"] == schema
+        history_conn = get_connection()
+        history_cur = history_conn.cursor()
+        try:
+            history_cur.execute(
+                "SELECT COUNT(*) FROM backup_history WHERE related_backup_id=%s AND operation_type='VERIFY' AND status='FAILURE'",
+                (result["backup_id"],),
+            )
+            assert int(history_cur.fetchone()[0]) == 1
+            history_cur.execute(
+                "SELECT COUNT(*) FROM backup_history WHERE related_backup_id=%s AND operation_type='RESTORE_TEST' AND status='FAILURE'",
+                (result["backup_id"],),
+            )
+            assert int(history_cur.fetchone()[0]) == 1
+            history_cur.execute(
+                "SELECT COUNT(*) FROM audit_events WHERE actor_employee_id=%s AND event_key IN ('BACKUP_VERIFY_FAILED','BACKUP_RESTORE_TEST_FAILED')",
+                (actor,),
+            )
+            assert int(history_cur.fetchone()[0]) == 2
+        finally:
+            history_cur.close()
+            history_conn.close()
         target = mysql.connector.connect(host=TestConfig.DB_HOST, port=TestConfig.DB_PORT,
                                          database=schema, user=TestConfig.DB_USER,
                                          password=TestConfig.DB_PASSWORD)

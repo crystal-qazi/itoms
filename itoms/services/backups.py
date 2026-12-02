@@ -430,6 +430,17 @@ def _source_backup(backup_id: int) -> tuple[dict, Path]:
 
 
 
+
+def _verify_archive(backup_id: int, password: str, work: Path) -> tuple[dict, Path, dict]:
+    row, source = _source_backup(backup_id)
+    archive_path = work / "payload.zip"
+    _decrypt(source, archive_path, password)
+    manifest = _manifest(archive_path)
+    if manifest.get("backup_type") != row["backup_type"]:
+        raise BackupError("Backup type differs from its recorded metadata.")
+    return row, archive_path, manifest
+
+
 def create_backup(*, actor_employee_id: int, backup_type: str, password: str,
                   destination: str = "") -> dict:
     kind = (backup_type or "").upper()
