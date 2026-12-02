@@ -34,7 +34,7 @@ class RuntimeConfig(TestConfig):
 
 
 ADMIN_LINK_TEXTS = (
-    "Employee Directory", "Role Permissions", "System Settings", "Backup & Recovery",
+    "Employee Directory", "Role Permissions", "System Settings", "Backup &amp; Recovery",
 )
 
 

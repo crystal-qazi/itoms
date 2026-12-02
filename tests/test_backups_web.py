@@ -10,10 +10,9 @@ class BackupWebConfig(Config):
 def _client(monkeypatch, permissions):
     import itoms.services.auth as auth_service
     import itoms.web.backups as routes
-    from itoms.services import backups as service
     monkeypatch.setattr(auth_service, "validate_session", lambda token: (7, 42, True))
     monkeypatch.setattr(routes, "has_permission", lambda employee_id, key: key in permissions)
-    monkeypatch.setattr(service, "list_backup_history", lambda **kwargs: [])
+    monkeypatch.setattr(routes, "list_backup_history", lambda **kwargs: [])
     app = create_app(BackupWebConfig)
     client = app.test_client()
     with client.session_transaction() as state:
