@@ -27,6 +27,7 @@ Production branch: `main` (not modified)
 - Priority-based incident SLA escalation policy and worker command.
 - Personal allowlisted report builder and CSV export.
 - Document upload/download, signature allowlist, fail-closed Trend Micro ICAP scan, version upload, permission-controlled historical version downloads and audited restoration of CLEAN historical versions, expiring/revocable download shares, sensitive-share approval check, archive and approval-gated permanent deletion.
+- Encrypted Backup Verification & Recovery: administrator web page (/admin/backups/), CLI backup/verify/restore-test/history commands, DATABASE/DOCUMENTS/FULL/AUDIT payloads, AES-256-GCM encryption, SHA-256 verification, success/failure history and audit records, separate backup/manage and restore permissions, and isolated database/document restore tests. CI evidence: 297 unit tests and 96 MySQL 8.4 integration tests passed; all 50 migrations applied twice.
 
 ## Operational configuration still required
 
@@ -40,7 +41,6 @@ Production branch: `main` (not modified)
 
 - Document retention policies and scheduled archival; inline preview; folder/subfolder management; shared folders; advanced search; comments/replies/@mentions; approval-request UI integration. A bounded PENDING_DELETE filesystem-retry worker, permission-controlled historical version downloads and audited version restoration are implemented; scheduling and alerting remain operational gates.
 - Notification preferences and push channels. The SMTP email worker is implemented; production sender approval and configuration remain operational gates.
-- Backup Verification & Recovery: encrypted CLI and administrator web workflows, separate create/restore permissions, audit history, MySQL 8.4 isolated restore test and administrator runbook are implemented and CI-verified.
 - KBS integration/redesign.
 - Business-hour calendars and pause conditions for SLA.
 - Recurring-incident detection and richer Problem Management analytics.
@@ -57,7 +57,7 @@ Production branch: `main` (not modified)
 
 ## Release status
 
-The feature branch has automated Python, MySQL 8.4 and security-scan CI. The latest document-lifecycle validation is PR [#22](https://github.com/crystal-qazi/itoms/pull/22): CI run [46169672350](https://github.com/crystal-qazi/itoms/actions/runs/46169672350) passed Python compilation, the full pytest suite, dependency audit, Bandit high-severity/high-confidence gate, all 45 MySQL 8.4 migrations twice, and the MySQL integration suite. Post-merge run [46169789488](https://github.com/crystal-qazi/itoms/actions/runs/46169789488) also passed. PRs #20, #21 and #22 are merged into `feature/itoms-foundation`; their individual implementation and test evidence is recorded below. This is not a production-readiness certification: broader cross-service deadlock/load evidence, manual security/accessibility review, required external configuration and deployment verification must be completed before production use.
+The feature branch has automated Python, MySQL 8.4 and security-scan CI. The latest implementation commit is 9922a40a94c55855ea8bf096d1833f5a64b8c3b2 on feature/itoms-foundation. CI run [46881748115](https://github.com/crystal-qazi/itoms/actions/runs/46881748115) passed both required jobs: Python compilation and 297 unit tests; dependency audit and Bandit gate; all 50 MySQL 8.4 migrations applied twice; and 96 MySQL integration tests, including all backup types, isolated restores and failure-history/audit assertions. Backup-specific evidence is recorded in docs/qa/BACKUP_VERIFICATION_RECOVERY_2026-12-02.md. This is not a production-readiness certification: configure the backup root and dedicated backup DB account, perform the first approved host-level backup/restore drill, define retention/off-host/RPO/RTO policy, and complete manual browser/accessibility review and broader load/security acceptance before production use. No production deployment or production restore was performed.
 
 
 ## Engineering phase review — 2026-11-28
