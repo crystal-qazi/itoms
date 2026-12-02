@@ -122,3 +122,70 @@ def register_cli(app: Flask) -> None:
             click.echo("Applied: " + ", ".join(applied))
         else:
             click.echo("Database is up to date.")
+
+
+    @app.cli.command("backup-create")
+    @click.option("--type", "backup_type", required=True,
+                  type=click.Choice(["DATABASE", "DOCUMENTS", "FULL", "AUDIT"], case_sensitive=False))
+    @click.option("--destination", default="", help="Relative subdirectory under ITOMS_BACKUP_ROOT.")
+    @click.option("--actor-employee-id", required=True, type=click.IntRange(1))
+    def backup_create(backup_type: str, destination: str, actor_employee_id: int) -> None:
+        """Create a password-encrypted backup."""
+        from itoms.services.backups import BackupError, create_backup
+        password = click.prompt("Backup password (minimum 16 characters)", hide_input=True)
+        if password != click.prompt("Confirm backup password", hide_input=True):
+            raise click.ClickException("Backup passwords do not match.")
+        try:
+            result = create_backup(actor_employee_id=actor_employee_id, backup_type=backup_type,
+                                   password=password, destination=destination)
+        except BackupError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(f"Backup created. ID: {result['backup_id']}")
+        click.echo(f"File: {result['relative_path']}")
+        click.echo(f"SHA-256: {result['sha256']}")
+
+    @app.cli.command("backup-verify")
+    @click.argument("backup_id", type=click.IntRange(1))
+    @click.option("--actor-employee-id", required=True, type=click.IntRange(1))
+    def backup_verify(backup_id: int, actor_employee_id: int) -> None:
+        """Authenticate a backup and verify every archived payload checksum."""
+        from itoms.services.backups import BackupError, verify_backup
+        password = click.prompt("Backup password", hide_input=True)
+        try:
+            result = verify_backup(actor_employee_id=actor_employee_id,
+                                   backup_id=backup_id, password=password)
+        except BackupError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(f"Backup {backup_id} verified: {result['verified_files']} payload file(s).")
+
+    @app.cli.command("backup-restore-test")
+    @click.argument("backup_id", type=click.IntRange(1))
+    @click.option("--actor-employee-id", required=True, type=click.IntRange(1))
+    def backup_restore_test(backup_id: int, actor_employee_id: int) -> None:
+        """Restore only into an empty itoms_restore_test_* schema and isolated file directory."""
+        from itoms.services.backups import BackupError, restore_test
+        password = click.prompt("Backup password", hide_input=True)
+        try:
+            result = restore_test(actor_employee_id=actor_employee_id,
+                                  backup_id=backup_id, password=password)
+        except BackupError as exc:
+            raise click.ClickException(str(exc)) from exc
+        click.echo(f"Restore test recorded: {result['restore_test_id']}")
+        click.echo(f"Isolated target: {result['target']}")
+
+    @app.cli.command("backup-history")
+    @click.option("--actor-employee-id", required=True, type=click.IntRange(1))
+    @click.option("--limit", default=50, type=click.IntRange(1, 200))
+    def backup_history(actor_employee_id: int, limit: int) -> None:
+        """List permission-controlled backup and recovery activity."""
+        from itoms.services.backups import BackupError, list_backup_history
+        try:
+            rows = list_backup_history(actor_employee_id=actor_employee_id, limit=limit)
+        except BackupError as exc:
+            raise click.ClickException(str(exc)) from exc
+        if not rows:
+            click.echo("No backup activity recorded.")
+        for row in rows:
+            click.echo(f"{row['backup_history_id']} | {row['operation_type']} | {row['backup_type']} | "
+                       f"{row['status']} | {row['created_at']} | "
+                       f"{row.get('relative_path') or row.get('target_reference') or ''}")

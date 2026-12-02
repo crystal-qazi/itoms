@@ -40,7 +40,7 @@ Production branch: `main` (not modified)
 
 - Document retention policies and scheduled archival; inline preview; folder/subfolder management; shared folders; advanced search; comments/replies/@mentions; approval-request UI integration. A bounded PENDING_DELETE filesystem-retry worker, permission-controlled historical version downloads and audited version restoration are implemented; scheduling and alerting remain operational gates.
 - Notification preferences and push channels. The SMTP email worker is implemented; production sender approval and configuration remain operational gates.
-- Backup verification/restore workflows and operational runbooks.
+- Backup Verification & Recovery: encrypted CLI backup/verify/isolated restore-test, role permissions, audit history and administrator runbook are implemented in the feature branch; CI and isolated MySQL restore evidence are pending.
 - KBS integration/redesign.
 - Business-hour calendars and pause conditions for SLA.
 - Recurring-incident detection and richer Problem Management analytics.

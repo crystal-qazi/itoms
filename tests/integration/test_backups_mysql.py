@@ -1,0 +1,103 @@
+"""MySQL 8.4 backup/verify/isolated restore integration test."""
+from __future__ import annotations
+import os, shutil, uuid
+import mysql.connector
+import pytest
+
+pytestmark = pytest.mark.skipif(
+    os.getenv("ITOMS_RUN_MYSQL_INTEGRATION") != "1" or not shutil.which("mysqldump") or not shutil.which("mysql"),
+    reason="requires MySQL integration database and client tools",
+)
+
+def test_database_backup_verifies_and_restores_to_empty_isolated_schema(tmp_path):
+    from itoms import create_app
+    from itoms.config import Config
+    from itoms.db.connection import get_connection
+    from itoms.services.backups import create_backup, verify_backup, restore_test
+
+    suffix = uuid.uuid4().hex[:12]
+    schema = "itoms_restore_test_" + suffix
+    class TestConfig(Config):
+        TESTING = True
+        SECRET_KEY = "backup-integration-only"
+        DB_HOST = os.environ["ITOMS_DB_HOST"]
+        DB_PORT = int(os.environ.get("ITOMS_DB_PORT", "3306"))
+        DB_NAME = os.environ["ITOMS_DB_NAME"]
+        DB_USER = os.environ["ITOMS_DB_USER"]
+        DB_PASSWORD = os.environ["ITOMS_DB_PASSWORD"]
+        BACKUP_ROOT = str(tmp_path / "backup-root")
+        BACKUP_RESTORE_TEST_DB_NAME = schema
+
+    app = create_app(TestConfig)
+    actor = role = None
+    target_created = False
+    with app.app_context():
+        app.config["DOCUMENT_STORAGE_ROOT"] = str(tmp_path / "documents")
+        os.makedirs(app.config["DOCUMENT_STORAGE_ROOT"] + "/files")
+        conn = get_connection()
+        cur = conn.cursor()
+        try:
+            cur.execute("CREATE DATABASE " + schema)
+            target_created = True
+            cur.execute("INSERT INTO departments (department_name) VALUES (%s)", ("Backup " + suffix,))
+            department_id = int(cur.lastrowid)
+            cur.execute("INSERT INTO employees (employee_code,full_name,department_id) VALUES (%s,%s,%s)",
+                        ("BKP-" + suffix, "Backup Integration", department_id))
+            actor = int(cur.lastrowid)
+            cur.execute("INSERT INTO application_roles (role_name,description) VALUES (%s,%s)",
+                        ("Backup Test " + suffix, "Temporary backup integration role"))
+            role = int(cur.lastrowid)
+            cur.execute("SELECT permission_id FROM permissions WHERE permission_key IN ('backup.manage','backup.restore')")
+            permission_ids = [int(row[0]) for row in cur.fetchall()]
+            assert len(permission_ids) == 2
+            cur.executemany("INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
+                            [(role, permission_id) for permission_id in permission_ids])
+            cur.execute("""INSERT INTO employee_role_assignments
+                           (employee_id,role_id,scope_type,is_active)
+                           VALUES (%s,%s,'OWN',TRUE)""", (actor, role))
+            conn.commit()
+        finally:
+            cur.close()
+            conn.close()
+
+        result = create_backup(actor_employee_id=actor, backup_type="DATABASE",
+                               password="integration backup password")
+        verified = verify_backup(actor_employee_id=actor, backup_id=result["backup_id"],
+                                 password="integration backup password")
+        restored = restore_test(actor_employee_id=actor, backup_id=result["backup_id"],
+                                password="integration backup password")
+        assert verified["verified_files"] == 1
+        assert restored["target"] == schema
+        target = mysql.connector.connect(host=TestConfig.DB_HOST, port=TestConfig.DB_PORT,
+                                         database=schema, user=TestConfig.DB_USER,
+                                         password=TestConfig.DB_PASSWORD)
+        target_cursor = target.cursor()
+        target_cursor.execute("SELECT COUNT(*) FROM schema_migrations")
+        assert target_cursor.fetchone()[0] >= 50
+        target_cursor.close()
+        target.close()
+
+        cleanup = get_connection()
+        cleanup_cursor = cleanup.cursor()
+        try:
+            cleanup_cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (actor,))
+            cleanup_cursor.execute("DELETE FROM backup_history WHERE actor_employee_id=%s AND operation_type IN ('VERIFY','RESTORE_TEST')", (actor,))
+            cleanup_cursor.execute("DELETE FROM backup_history WHERE actor_employee_id=%s", (actor,))
+            cleanup_cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (actor,))
+            cleanup_cursor.execute("DELETE FROM role_permissions WHERE role_id=%s", (role,))
+            cleanup_cursor.execute("DELETE FROM application_roles WHERE role_id=%s", (role,))
+            cleanup_cursor.execute("DELETE FROM employees WHERE employee_id=%s", (actor,))
+            cleanup_cursor.execute("DELETE FROM departments WHERE department_id=%s", (department_id,))
+            cleanup.commit()
+        finally:
+            cleanup_cursor.close()
+            cleanup.close()
+            if target_created:
+                admin = get_connection()
+                admin_cursor = admin.cursor()
+                try:
+                    admin_cursor.execute("DROP DATABASE " + schema)
+                    admin.commit()
+                finally:
+                    admin_cursor.close()
+                    admin.close()
