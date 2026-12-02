@@ -17,8 +17,10 @@ class _Cursor:
         self._many = []
 
     def execute(self, query, params=None):
-        if "SELECT VERSION()" in query:
+        if "@@GLOBAL.read_only" in query:
             self._one = ("8.4.13", "itoms_prod", 0)
+        elif "SELECT VERSION()" in query:
+            self._one = ("8.4.13", "itoms_prod")
         elif "SELECT migration_name FROM schema_migrations" in query:
             self._many = [(name,) for name in self.migrations]
         elif "SELECT COUNT(*) FROM information_schema.tables" in query:
