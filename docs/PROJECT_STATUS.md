@@ -207,3 +207,10 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Regression after the fix (against `itoms_qa_sqa`): unit suite **279 passed**; MySQL integration suite **94 passed**; migrations applied twice **idempotently (0 applied each run)**; `pip-audit` **no known vulnerabilities**; `bandit` **0 High** (Medium findings are pre-existing `FOR UPDATE`-suffixed parameterized-SQL patterns, none in the changed line).
 - Accessibility: Lighthouse a11y **96/100** on the SQA index; the only failing audits are pre-existing color-contrast issues on `a.btn.btn-outline-secondary` (logged as low-priority design debt, not an SQA functional defect).
 - Full record: `docs/qa/SQA_BROWSER_VALIDATION_2026-12-02.md`. All work stays on `feature/itoms-foundation`; nothing was merged to `main`, no deployment, no production data accessed. Screen-reader testing remains BLOCKED in this environment (no assistive software) and is carried forward as an open acceptance item.
+
+### SQA browser verification — closure decision (2026-12-02)
+
+- **Status: COMPLETE** for the defined SQA manual browser-functional verification scope. The 17-scenario matrix records 16 PASS, 0 FAIL and 1 BLOCKED (SQA-011); the blocked browser transition is a documented approval-workflow seeding limitation, while the gate rejection itself passed service-level verification.
+- Duplicate case-key HTTP 500 was fixed and browser-reverified; regression tests and automated Python/MySQL/security checks passed. Final implementation and report commit: `2746bc93f103a4376867624bc5667f46dc5df77f`.
+- This closure does **not** close broader accessibility or production-readiness gates. Screen-reader testing remains blocked; Lighthouse contrast findings, sustained cross-service concurrency/load, production configuration, deployment rehearsal and restore drills remain tracked separately.
+- **Next recommended engineering task:** implement and validate the backup-integrity and isolated restore workflow/runbook. Treat backup confidentiality, integrity verification, restore isolation, repeatability and recovery evidence as acceptance criteria. Do not run against production data.
