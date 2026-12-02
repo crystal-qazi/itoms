@@ -291,6 +291,10 @@ def add_test_case(*, actor_employee_id: int, plan_id: int, case_key: str, title:
         case_key=case_key.strip().upper(); title=title.strip(); steps=steps.strip(); expected_result=expected_result.strip()
         if not case_key or len(case_key)>80 or not title or len(title)>200 or not steps or not expected_result:
             raise SQAError("A valid case key, title, test steps and expected result are required.")
+        cur.execute("""SELECT 1 FROM sqa_test_cases
+            WHERE test_plan_id=%s AND case_key=%s""",(plan_id,case_key))
+        if cur.fetchone():
+            raise SQAError(f"Case key '{case_key}' already exists in this plan; choose a unique key.")
         cur.execute("""INSERT INTO sqa_test_cases
             (test_plan_id,case_key,title,preconditions,steps,expected_result)
             VALUES (%s,%s,%s,%s,%s,%s)""",

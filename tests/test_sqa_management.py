@@ -126,3 +126,114 @@ def test_release_gate_does_not_accept_signoff_from_inactive_employee():
         raise AssertionError("An inactive employee's historical sign-off must not satisfy the release gate")
     assert "LEFT JOIN employees" in cursor.statements[-1][0]
     assert "e.is_active=TRUE" in cursor.statements[-1][0]
+
+
+class _CaseRow(dict):
+    """A dict-shaped plan row supporting subscript access and .get() for _plan_context."""
+    def __init__(self):
+        super().__init__(
+            test_plan_id=28, plan_key="SQA-DEFECT-LC", release_key="REL-BETA",
+            title="Lifecycle plan", status="ACTIVE", created_by=1,
+            department_id=1, team_id=1,
+        )
+
+
+class _FakeConnection:
+    def __init__(self, cursor):
+        self._cursor = cursor
+        self.rolled_back = False
+        self.committed = False
+
+    def cursor(self, dictionary=False):
+        return self._cursor
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        self.rolled_back = True
+
+    def close(self):
+        return None
+
+
+class _SequenceCursor:
+    """Cursor that serves a scripted fetchone result per execute call.
+
+    Sequence: [unlocked snapshot, has_permission_in_transaction, locked snapshot,
+               duplicate pre-check]. execute is a no-op sink; only the
+               pre-check fetchone is meaningful, so INSERT never runs when the
+               duplicate branch is taken.
+    """
+    def __init__(self, fetches):
+        self._fetches = list(fetches)
+        self.inserted = False
+        self.lastrowid = 0
+
+    def execute(self, statement, params=None):
+        text = statement.lstrip()
+        if text.upper().startswith("INSERT"):
+            self.lastrowid = 999
+            self.inserted = True
+        return None
+
+    def fetchone(self):
+        if not self._fetches:
+            return None
+        return self._fetches.pop(0)
+
+    def close(self):
+        return None
+
+
+def test_add_test_case_rejects_duplicate_case_key_before_insert(monkeypatch):
+    import itoms.services.sqa as sqa
+    from itoms.services.sqa import SQAError
+
+    plan_snapshot = _CaseRow()
+    # fetchone sequence: (1) unlocked snapshot, (2) locked snapshot, (3) dup pre-check hit.
+    dup_cursor = _SequenceCursor([plan_snapshot, plan_snapshot, (1,)])
+    dup_conn = _FakeConnection(dup_cursor)
+    monkeypatch.setattr(sqa, "get_connection", lambda: dup_conn)
+    monkeypatch.setattr(sqa, "has_permission_in_transaction", lambda *a, **k: True)
+
+    try:
+        sqa.add_test_case(
+            actor_employee_id=2, plan_id=28, case_key="dl-01",
+            title="Reused key", preconditions="", steps="Re-submit",
+            expected_result="Rejects duplicate",
+        )
+        raised = False
+    except SQAError as exc:
+        raised = True
+        message = str(exc)
+
+    assert raised, "A duplicate case key must raise SQAError before the INSERT"
+    assert "already exists in this plan" in message
+    assert "choose a unique key" in message
+    # The duplicate path must NOT reach the INSERT or commit.
+    assert dup_cursor.inserted is False
+    assert dup_conn.committed is False
+    assert dup_conn.rolled_back is True
+
+
+def test_add_test_case_accepts_unique_case_key_and_audits(monkeypatch):
+    import itoms.services.sqa as sqa
+
+    plan_snapshot = _CaseRow()
+    # fetchone sequence: (1) unlocked snapshot, (2) locked snapshot, (3) dup pre-check miss (None).
+    unique_cursor = _SequenceCursor([plan_snapshot, plan_snapshot, None])
+    unique_conn = _FakeConnection(unique_cursor)
+    monkeypatch.setattr(sqa, "get_connection", lambda: unique_conn)
+    monkeypatch.setattr(sqa, "has_permission_in_transaction", lambda *a, **k: True)
+
+    new_id = sqa.add_test_case(
+        actor_employee_id=2, plan_id=28, case_key="LC-09",
+        title="Fresh key", preconditions="", steps="Add",
+        expected_result="Succeeds and audits",
+    )
+
+    assert new_id == 999
+    assert unique_cursor.inserted is True
+    assert unique_conn.committed is True
+    assert unique_conn.rolled_back is False
