@@ -38,7 +38,7 @@ flask --app itoms backup-history --actor-employee-id 12
 - Keep \`ITOMS_TOTP_ENCRYPTION_KEY\` separately backed up in an approved secrets vault; it is excluded from backups.
 - Temporary MySQL option files are permission-restricted and removed after use. Temporary staging files are created under the backup root and removed after the operation; use encrypted storage for this root and its workspace.
 - Absolute destinations, traversal and symbolic-link path components are rejected.
-- Every operation writes backup history and a sanitized audit event. Passwords are not recorded.
+- Successful and failed backup, verification and restore-test operations write history and sanitized audit events when the application database is reachable. Failure records store only the exception class, never exception text, passwords or keys.
 - Database restore tests accept only a pre-created \`itoms_restore_test_*\` schema, distinct from the configured application schema and containing no tables. The workflow never creates, drops, truncates or overwrites production.
 - A failed import can leave partial objects in the isolated target; discard and recreate that disposable schema before retrying.
 - Document restore tests write into a new random directory under \`restore-tests\` in the backup root, never live document storage. AUDIT restore tests extract JSON Lines to a new isolated directory and do not import into production.

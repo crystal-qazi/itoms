@@ -344,8 +344,14 @@ def _record(actor: int, kind: str, operation: str, status: str, *,
              json.dumps(details or {}, separators=(",", ":"), sort_keys=True)),
         )
         row_id = int(cur.lastrowid)
-        event = {"BACKUP": "BACKUP_CREATED", "VERIFY": "BACKUP_VERIFIED",
-                 "RESTORE_TEST": "BACKUP_RESTORE_TESTED"}[operation]
+        event = {
+            ("BACKUP", "SUCCESS"): "BACKUP_CREATED",
+            ("BACKUP", "FAILURE"): "BACKUP_CREATE_FAILED",
+            ("VERIFY", "SUCCESS"): "BACKUP_VERIFIED",
+            ("VERIFY", "FAILURE"): "BACKUP_VERIFY_FAILED",
+            ("RESTORE_TEST", "SUCCESS"): "BACKUP_RESTORE_TESTED",
+            ("RESTORE_TEST", "FAILURE"): "BACKUP_RESTORE_TEST_FAILED",
+        }[(operation, status)]
         cur.execute(
             """INSERT INTO audit_events
                (actor_employee_id,event_key,target_type,target_id,outcome,details)
@@ -364,7 +370,8 @@ def _record(actor: int, kind: str, operation: str, status: str, *,
         conn.close()
 
 
-def _source_backup(backup_id: int) -> tuple[dict, Path]:
+
+def _backup_row(backup_id: int) -> dict:
     conn = get_connection()
     cur = conn.cursor(dictionary=True)
     try:
@@ -374,11 +381,36 @@ def _source_backup(backup_id: int) -> tuple[dict, Path]:
             (backup_id,),
         )
         row = cur.fetchone()
+        if not row or row["status"] != "SUCCESS" or not row["relative_path"]:
+            raise BackupError("Successful backup record was not found.")
+        return row
     finally:
         cur.close()
         conn.close()
-    if not row or row["status"] != "SUCCESS" or not row["relative_path"]:
-        raise BackupError("Successful backup record was not found.")
+
+
+def _record_failure(actor: int, operation: str, backup_id: int | None,
+                    kind: str | None, checksum: str | None, target: str | None,
+                    error: Exception) -> None:
+    try:
+        if backup_id is not None and not kind:
+            row = _backup_row(backup_id)
+            kind, checksum = str(row["backup_type"]), row["sha256_checksum"]
+        if kind:
+            _record(
+                actor, kind, operation, "FAILURE",
+                related=backup_id if operation != "BACKUP" else None,
+                checksum=checksum, target=target,
+                details={"reason": type(error).__name__},
+            )
+    except Exception:
+        # Never mask the original failure; secrets and exception messages are not persisted.
+        return
+
+
+
+def _source_backup(backup_id: int) -> tuple[dict, Path]:
+    row = _backup_row(backup_id)
     root = _root()
     stored_path = str(row["relative_path"]).replace(chr(92), "/")
     path = Path(stored_path)
@@ -397,15 +429,6 @@ def _source_backup(backup_id: int) -> tuple[dict, Path]:
     return row, resolved
 
 
-def _verify_archive(backup_id: int, password: str, work: Path) -> tuple[dict, Path, dict]:
-    row, source = _source_backup(backup_id)
-    plain = work / "payload.zip"
-    _decrypt(source, plain, password)
-    manifest = _manifest(plain)
-    if manifest.get("backup_type") != row["backup_type"]:
-        raise BackupError("Backup type differs from its recorded metadata.")
-    return row, plain, manifest
-
 
 def create_backup(*, actor_employee_id: int, backup_type: str, password: str,
                   destination: str = "") -> dict:
@@ -414,51 +437,67 @@ def create_backup(*, actor_employee_id: int, backup_type: str, password: str,
         raise BackupError("Choose DATABASE, DOCUMENTS, FULL or AUDIT.")
     if not has_permission(actor_employee_id, "backup.manage"):
         raise BackupError("Not authorized to create backups.")
-    _key(password, b"0" * 16)
-    root, folder = _root(), _destination(destination, create=True)
-    name = f"itoms-{kind.lower()}-{uuid.uuid4().hex}.itb"
-    output = folder / name
-    with tempfile.TemporaryDirectory(prefix=".itoms-backup-", dir=root) as work_name:
-        work = Path(work_name)
-        os.chmod(work, 0o700)
-        counts = {}
-        if kind in {"DATABASE", "FULL"}:
-            _dump_database(work, work / "database.sql")
-            counts["database_bytes"] = (work / "database.sql").stat().st_size
-        if kind in {"DOCUMENTS", "FULL"}:
-            counts["document_files"] = _stage_documents(work)
-        if kind == "AUDIT":
-            counts["audit_events"] = len(_rows("audit_events"))
-            _stage_audit(work)
-        archive = work / "payload.zip"
-        _make_zip(work, archive, kind, counts)
-        encrypted = work / "encrypted.itb"
-        _encrypt(archive, encrypted, password)
-        os.replace(encrypted, output)
-    checksum, size = _hash(output), output.stat().st_size
-    relative = output.relative_to(root).as_posix()
+    output = None
     try:
-        backup_id = _record(actor_employee_id, kind, "BACKUP", "SUCCESS",
-                            path=relative, checksum=checksum, size=size,
-                            details={"counts": counts, "encryption": "AES-256-GCM", "kdf": "scrypt"})
-    except Exception:
-        output.unlink(missing_ok=True)
-        raise BackupError("Backup audit record failed; the unpublished backup file was removed.") from None
-    return {"backup_id": backup_id, "relative_path": relative, "sha256": checksum,
-            "size_bytes": size, "counts": counts}
+        _key(password, b"0" * 16)
+        root, folder = _root(), _destination(destination, create=True)
+        name = f"itoms-{kind.lower()}-{uuid.uuid4().hex}.itb"
+        output = folder / name
+        with tempfile.TemporaryDirectory(prefix=".itoms-backup-", dir=root) as work_name:
+            work = Path(work_name)
+            os.chmod(work, 0o700)
+            counts = {}
+            if kind in {"DATABASE", "FULL"}:
+                _dump_database(work, work / "database.sql")
+                counts["database_bytes"] = (work / "database.sql").stat().st_size
+            if kind in {"DOCUMENTS", "FULL"}:
+                counts["document_files"] = _stage_documents(work)
+            if kind == "AUDIT":
+                counts["audit_events"] = len(_rows("audit_events"))
+                _stage_audit(work)
+            archive = work / "payload.zip"
+            _make_zip(work, archive, kind, counts)
+            encrypted = work / "encrypted.itb"
+            _encrypt(archive, encrypted, password)
+            os.replace(encrypted, output)
+        checksum, size = _hash(output), output.stat().st_size
+        relative = output.relative_to(root).as_posix()
+        backup_id = _record(
+            actor_employee_id, kind, "BACKUP", "SUCCESS",
+            path=relative, checksum=checksum, size=size,
+            details={"counts": counts, "encryption": "AES-256-GCM", "kdf": "scrypt"},
+        )
+        return {"backup_id": backup_id, "relative_path": relative, "sha256": checksum,
+                "size_bytes": size, "counts": counts}
+    except Exception as exc:
+        if output is not None:
+            output.unlink(missing_ok=True)
+        _record_failure(actor_employee_id, "BACKUP", None, kind, None, None, exc)
+        if isinstance(exc, BackupError):
+            raise
+        raise BackupError("Backup creation failed; the failure was recorded without secrets.") from None
+
 
 
 def verify_backup(*, actor_employee_id: int, backup_id: int, password: str) -> dict:
     if not has_permission(actor_employee_id, "backup.manage"):
         raise BackupError("Not authorized to verify backups.")
-    with tempfile.TemporaryDirectory(prefix=".itoms-verify-", dir=_root()) as work_name:
-        row, _archive, manifest = _verify_archive(backup_id, password, Path(work_name))
-    history_id = _record(actor_employee_id, row["backup_type"], "VERIFY", "SUCCESS",
-                         related=backup_id, checksum=row["sha256_checksum"],
-                         details={"verified_files": len(manifest["files"])})
-    return {"verification_id": history_id, "verified_files": len(manifest["files"]),
-            "backup_type": row["backup_type"]}
-
+    row = None
+    try:
+        with tempfile.TemporaryDirectory(prefix=".itoms-verify-", dir=_root()) as work_name:
+            row, _archive, manifest = _verify_archive(backup_id, password, Path(work_name))
+        history_id = _record(actor_employee_id, row["backup_type"], "VERIFY", "SUCCESS",
+                             related=backup_id, checksum=row["sha256_checksum"],
+                             details={"verified_files": len(manifest["files"])})
+        return {"verification_id": history_id, "verified_files": len(manifest["files"]),
+                "backup_type": row["backup_type"]}
+    except Exception as exc:
+        _record_failure(actor_employee_id, "VERIFY", backup_id,
+                        str(row["backup_type"]) if row else None,
+                        row["sha256_checksum"] if row else None, None, exc)
+        if isinstance(exc, BackupError):
+            raise
+        raise BackupError("Backup verification failed; the failure was recorded without secrets.") from None
 
 def _assert_empty_restore_schema(name: str) -> None:
     if not _SCHEMA.fullmatch(name or "") or name == str(current_app.config.get("DB_NAME", "")):
@@ -549,32 +588,43 @@ def _restore_documents(archive_path: Path, manifest: dict, target: Path) -> int:
     return count
 
 
+
+
 def restore_test(*, actor_employee_id: int, backup_id: int, password: str) -> dict:
     if not has_permission(actor_employee_id, "backup.restore"):
         raise BackupError("Not authorized to perform restore tests.")
     root = _root()
     schema = str(current_app.config.get("BACKUP_RESTORE_TEST_DB_NAME", "")).strip()
-    with tempfile.TemporaryDirectory(prefix=".itoms-restore-", dir=root) as work_name:
-        work = Path(work_name)
-        row, archive, manifest = _verify_archive(backup_id, password, work)
-        if row["backup_type"] in {"DATABASE", "FULL"}:
-            _assert_empty_restore_schema(schema)
-            _restore_sql(archive, schema, work)
-        target = root / "restore-tests" / f"backup-{backup_id}-{uuid.uuid4().hex}"
-        target.parent.mkdir(parents=True, exist_ok=True)
-        files = 0
-        if row["backup_type"] in {"DOCUMENTS", "FULL"}:
-            files = _restore_documents(archive, manifest, target)
-        elif row["backup_type"] == "AUDIT":
-            target.mkdir(parents=True, exist_ok=False)
-            with zipfile.ZipFile(archive) as zipped:
-                (target / "audit_events.jsonl").write_bytes(zipped.read("audit/audit_events.jsonl"))
-        reference = schema if row["backup_type"] in {"DATABASE", "FULL"} else target.relative_to(root).as_posix()
-    history_id = _record(actor_employee_id, row["backup_type"], "RESTORE_TEST", "SUCCESS",
-                         related=backup_id, checksum=row["sha256_checksum"],
-                         target=reference, details={"restored_document_files": files, "isolated": True})
-    return {"restore_test_id": history_id, "target": reference, "restored_document_files": files}
-
+    row = None
+    try:
+        with tempfile.TemporaryDirectory(prefix=".itoms-restore-", dir=root) as work_name:
+            work = Path(work_name)
+            row, archive, manifest = _verify_archive(backup_id, password, work)
+            if row["backup_type"] in {"DATABASE", "FULL"}:
+                _assert_empty_restore_schema(schema)
+                _restore_sql(archive, schema, work)
+            target = root / "restore-tests" / f"backup-{backup_id}-{uuid.uuid4().hex}"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            files = 0
+            if row["backup_type"] in {"DOCUMENTS", "FULL"}:
+                files = _restore_documents(archive, manifest, target)
+            elif row["backup_type"] == "AUDIT":
+                target.mkdir(parents=True, exist_ok=False)
+                with zipfile.ZipFile(archive) as zipped:
+                    (target / "audit_events.jsonl").write_bytes(zipped.read("audit/audit_events.jsonl"))
+            reference = schema if row["backup_type"] in {"DATABASE", "FULL"} else target.relative_to(root).as_posix()
+        history_id = _record(actor_employee_id, row["backup_type"], "RESTORE_TEST", "SUCCESS",
+                             related=backup_id, checksum=row["sha256_checksum"],
+                             target=reference, details={"restored_document_files": files, "isolated": True})
+        return {"restore_test_id": history_id, "target": reference, "restored_document_files": files}
+    except Exception as exc:
+        _record_failure(actor_employee_id, "RESTORE_TEST", backup_id,
+                        str(row["backup_type"]) if row else None,
+                        row["sha256_checksum"] if row else None,
+                        schema or None, exc)
+        if isinstance(exc, BackupError):
+            raise
+        raise BackupError("Restore test failed; the failure was recorded without secrets.") from None
 
 def list_backup_history(*, actor_employee_id: int, limit: int = 50) -> list[dict]:
     if not has_permission(actor_employee_id, "backup.manage"):

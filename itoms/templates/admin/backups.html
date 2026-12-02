@@ -59,7 +59,7 @@
     {% for item in history %}
       <tr><td>{{ item.backup_history_id }}</td><td>{{ item.operation_type }}</td><td>{{ item.backup_type }}</td>
         <td>{{ item.status }}</td><td>{{ item.created_at }}</td><td class="small text-break">{{ item.relative_path or item.target_reference or '—' }}</td>
-        <td>{% if item.operation_type == 'BACKUP' %}
+        <td>{% if item.operation_type == 'BACKUP' and item.status == 'SUCCESS' %}
           <form method="post" action="{{ url_for('backups.verify', backup_id=item.backup_history_id) }}" class="d-flex gap-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
             <label class="visually-hidden" for="verify-password-{{ item.backup_history_id }}">Backup password</label>

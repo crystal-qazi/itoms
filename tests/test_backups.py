@@ -99,3 +99,21 @@ def test_backup_database_credentials_use_dedicated_identity(app):
     app.config["BACKUP_DB_USER"] = "backup-user"
     app.config["BACKUP_DB_PASSWORD"] = "backup-secret"
     assert backups._backup_db_credentials() == ("backup-user", "backup-secret")
+
+
+def test_failure_history_records_reason_class_without_exception_message(monkeypatch, app):
+    captured = {}
+    monkeypatch.setattr(backups, "_backup_row", lambda backup_id: {
+        "backup_type": "DATABASE", "sha256_checksum": "a" * 64,
+    })
+    def record(actor, kind, operation, status, **kwargs):
+        captured.update(actor=actor, kind=kind, operation=operation, status=status, **kwargs)
+        return 99
+    monkeypatch.setattr(backups, "_record", record)
+    backups._record_failure(7, "VERIFY", 12, None, None, None,
+                            ValueError("password=must-not-be-recorded"))
+    assert captured["status"] == "FAILURE"
+    assert captured["operation"] == "VERIFY"
+    assert captured["related"] == 12
+    assert captured["details"] == {"reason": "ValueError"}
+    assert "must-not-be-recorded" not in repr(captured)

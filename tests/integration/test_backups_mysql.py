@@ -67,6 +67,13 @@ def test_database_backup_verifies_and_restores_to_empty_isolated_schema(tmp_path
         restored = restore_test(actor_employee_id=actor, backup_id=result["backup_id"],
                                 password="integration backup password")
         assert verified["verified_files"] == 1
+        from itoms.services.backups import BackupError
+        with pytest.raises(BackupError, match="incorrect or encrypted content was tampered"):
+            verify_backup(actor_employee_id=actor, backup_id=result["backup_id"],
+                          password="incorrect backup password")
+        with pytest.raises(BackupError, match="not empty"):
+            restore_test(actor_employee_id=actor, backup_id=result["backup_id"],
+                         password="integration backup password")
         assert restored["target"] == schema
         target = mysql.connector.connect(host=TestConfig.DB_HOST, port=TestConfig.DB_PORT,
                                          database=schema, user=TestConfig.DB_USER,
