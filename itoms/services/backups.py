@@ -105,10 +105,22 @@ def _rows(table: str) -> list[dict[str, Any]]:
         conn.close()
 
 
+def _backup_db_credentials() -> tuple[str, str]:
+    cfg = current_app.config
+    user = cfg.get("BACKUP_DB_USER")
+    password = cfg.get("BACKUP_DB_PASSWORD")
+    if bool(user) != bool(password):
+        raise BackupError("Configure both ITOMS_BACKUP_DB_USER and ITOMS_BACKUP_DB_PASSWORD together.")
+    if user:
+        return str(user), str(password)
+    return str(cfg["DB_USER"]), str(cfg["DB_PASSWORD"])
+
+
 def _mysql_options(directory: Path) -> Path:
     cfg = current_app.config
+    user, password = _backup_db_credentials()
     values = {"host": str(cfg["DB_HOST"]), "port": str(cfg["DB_PORT"]),
-              "user": str(cfg["DB_USER"]), "password": str(cfg["DB_PASSWORD"])}
+              "user": user, "password": password}
     def q(value: str) -> str:
         return '"' + value.replace("\\", "\\\\").replace('"', '\\"').replace("\r", "").replace("\n", "") + '"'
     path = directory / ("client-" + uuid.uuid4().hex + ".cnf")
@@ -130,7 +142,7 @@ def _dump_database(directory: Path, output: Path) -> None:
         with output.open("xb") as stream:
             result = subprocess.run(
                 [executable, f"--defaults-extra-file={options}", "--single-transaction",
-                 "--quick", "--routines", "--triggers", "--events", "--hex-blob",
+                 "--quick", "--routines", "--triggers", "--events", "--hex-blob", "--no-tablespaces",
                  "--default-character-set=utf8mb4", "--skip-comments",
                  str(current_app.config["DB_NAME"])],
                 stdout=stream, stderr=subprocess.PIPE, check=False,
@@ -175,6 +187,9 @@ def _stage_documents(stage: Path) -> int:
         target = folder / key
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(resolved, target)
+        if expected and _hash(target) != expected:
+            target.unlink(missing_ok=True)
+            raise BackupError("Managed document changed while it was being staged; backup stopped.")
     return len(keys)
 
 
@@ -451,8 +466,8 @@ def _assert_empty_restore_schema(name: str) -> None:
     try:
         conn = mysql.connector.connect(
             host=current_app.config["DB_HOST"], port=current_app.config["DB_PORT"],
-            database=name, user=current_app.config["DB_USER"],
-            password=current_app.config["DB_PASSWORD"],
+            database=name, user=_backup_db_credentials()[0],
+            password=_backup_db_credentials()[1],
             connection_timeout=current_app.config.get("DB_CONNECT_TIMEOUT", 5))
         cur = conn.cursor()
         cur.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=%s", (name,))
@@ -462,7 +477,7 @@ def _assert_empty_restore_schema(name: str) -> None:
         if count:
             raise BackupError("Restore target is not empty; refusing to overwrite it.")
     except mysql.connector.Error:
-        raise BackupError("Restore schema must be pre-created and accessible to the ITOMS database account.") from None
+        raise BackupError("Restore schema must be pre-created and accessible to the configured backup database account.") from None
 
 
 def _restore_sql(archive_path: Path, schema: str, work: Path) -> None:
@@ -492,8 +507,8 @@ def _restore_sql(archive_path: Path, schema: str, work: Path) -> None:
         sql_path.unlink(missing_ok=True)
     conn = mysql.connector.connect(
         host=current_app.config["DB_HOST"], port=current_app.config["DB_PORT"],
-        database=schema, user=current_app.config["DB_USER"],
-        password=current_app.config["DB_PASSWORD"])
+        database=schema,
+        user=_backup_db_credentials()[0], password=_backup_db_credentials()[1])
     cur = conn.cursor()
     try:
         cur.execute("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=%s AND table_name IN ('employees','audit_events','schema_migrations')", (schema,))

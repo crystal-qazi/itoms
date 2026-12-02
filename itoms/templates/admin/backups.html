@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Backup &amp; Recovery · ITOMS{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">ADMINISTRATION</p><h1>Backup &amp; Recovery</h1>
+    <p class="text-secondary mb-0">Create encrypted backups, verify integrity and rehearse recovery without overwriting live data.</p></div>
+  <span class="status-pill">Security-critical operations</span>
+</div>
+<section class="panel-card mt-4">
+  <div class="panel-heading"><h2>Configuration status</h2><p>Destinations are relative subdirectories under the server-configured backup root.</p></div>
+  <div class="row g-3 mt-1">
+    <div class="col-12 col-md-6"><div class="small text-secondary">Backup destination root</div>
+      {% if backup_root_configured %}<span class="badge text-bg-success">Configured</span>{% else %}<span class="badge text-bg-danger">Not configured</span>{% endif %}
+    </div>
+    <div class="col-12 col-md-6"><div class="small text-secondary">Isolated restore-test schema</div>
+      {% if restore_schema %}<code>{{ restore_schema }}</code>{% else %}<span class="badge text-bg-warning">Not configured</span>{% endif %}
+    </div>
+  </div>
+  <p class="form-text mt-3 mb-0">MySQL client tools must be installed. Production should use dedicated backup database credentials. Keep backup passwords and the TOTP encryption key separately in the approved secrets vault.</p>
+</section>
+{% if can_manage_backups %}
+<section class="panel-card mt-4">
+  <div class="panel-heading"><h2>Create a backup</h2><p>Passwords are used only for this operation and are never stored in ITOMS history.</p></div>
+  <form method="post" action="{{ url_for('backups.create') }}" class="row g-3 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-4"><label class="form-label" for="backup-type">Backup contents</label>
+      <select class="form-select" id="backup-type" name="backup_type" required>
+        <option value="FULL">Full system (database + managed documents)</option>
+        <option value="DATABASE">Database</option><option value="DOCUMENTS">Managed documents</option><option value="AUDIT">Audit data</option>
+      </select></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="backup-destination">Destination subdirectory</label>
+      <input class="form-control" id="backup-destination" name="destination" maxlength="400" placeholder="e.g. weekly/database"></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="backup-password">Backup password</label>
+      <input class="form-control" id="backup-password" name="password" type="password" minlength="16" maxlength="1024" autocomplete="new-password" required></div>
+    <div class="col-12 col-md-4"><label class="form-label" for="backup-password-confirm">Confirm password</label>
+      <input class="form-control" id="backup-password-confirm" name="password_confirmation" type="password" minlength="16" maxlength="1024" autocomplete="new-password" required></div>
+    <div class="col-12"><button class="btn btn-primary" type="submit" {% if not backup_root_configured %}disabled{% endif %}>Create encrypted backup</button></div>
+  </form>
+</section>
+{% endif %}
+{% if can_restore_backups %}
+<section class="panel-card mt-4">
+  <div class="panel-heading"><h2>Isolated restore test</h2><p>Database restores require a pre-created, empty <code>itoms_restore_test_*</code> schema. Document restores go to a new directory under the backup root.</p></div>
+  <form method="post" action="{{ url_for('backups.restore') }}" class="row g-3 mt-1">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+    <div class="col-12 col-md-3"><label class="form-label" for="restore-backup-id">Backup ID</label><input class="form-control" id="restore-backup-id" name="backup_id" type="number" min="1" required></div>
+    <div class="col-12 col-md-5"><label class="form-label" for="restore-password">Backup password</label><input class="form-control" id="restore-password" name="password" type="password" autocomplete="current-password" required></div>
+    <div class="col-12 col-md-4 d-flex align-items-end"><button class="btn btn-outline-primary w-100" type="submit">Run isolated restore test</button></div>
+  </form>
+  <p class="form-text mt-2 mb-0">This page cannot restore into the production database or live document storage. A failed test import may leave partial objects in the disposable schema; recreate that schema before retrying.</p>
+</section>
+{% endif %}
+{% if can_manage_backups %}
+<section class="panel-card mt-4">
+  <div class="panel-heading"><h2>Backup and recovery history</h2><p>Operations are recorded in this history and the protected audit stream.</p></div>
+  <div class="table-responsive mt-3"><table class="table align-middle">
+    <thead><tr><th scope="col">ID</th><th scope="col">Operation</th><th scope="col">Type</th><th scope="col">Result</th><th scope="col">Time</th><th scope="col">Target / file</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for item in history %}
+      <tr><td>{{ item.backup_history_id }}</td><td>{{ item.operation_type }}</td><td>{{ item.backup_type }}</td>
+        <td>{{ item.status }}</td><td>{{ item.created_at }}</td><td class="small text-break">{{ item.relative_path or item.target_reference or '—' }}</td>
+        <td>{% if item.operation_type == 'BACKUP' %}
+          <form method="post" action="{{ url_for('backups.verify', backup_id=item.backup_history_id) }}" class="d-flex gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+            <label class="visually-hidden" for="verify-password-{{ item.backup_history_id }}">Backup password</label>
+            <input class="form-control form-control-sm" id="verify-password-{{ item.backup_history_id }}" name="password" type="password" autocomplete="current-password" placeholder="Backup password" required>
+            <button class="btn btn-sm btn-outline-secondary" type="submit">Verify</button>
+          </form>
+        {% else %}<span class="text-secondary">—</span>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="text-secondary">No backup activity recorded.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

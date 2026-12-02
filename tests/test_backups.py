@@ -10,7 +10,7 @@ def app(tmp_path):
     instance = Flask(__name__)
     instance.config.update(BACKUP_ROOT=str(tmp_path / "backups"),
                            DOCUMENT_STORAGE_ROOT=str(tmp_path / "documents"),
-                           DB_NAME="itoms_test")
+                           DB_NAME="itoms_test", DB_USER="test-user", DB_PASSWORD="test-password")
     (tmp_path / "documents" / "files").mkdir(parents=True)
     with instance.app_context():
         yield instance
@@ -86,3 +86,16 @@ def test_history_limit_validation_precedes_database(monkeypatch, app):
     monkeypatch.setattr(backups, "get_connection", lambda: pytest.fail("database should not be opened"))
     with pytest.raises(backups.BackupError, match="between 1 and 200"):
         backups.list_backup_history(actor_employee_id=1, limit=0)
+
+
+def test_backup_database_credentials_require_user_and_password_together(app):
+    app.config["BACKUP_DB_USER"] = "backup-user"
+    app.config["BACKUP_DB_PASSWORD"] = ""
+    with pytest.raises(backups.BackupError, match="Configure both"):
+        backups._backup_db_credentials()
+
+
+def test_backup_database_credentials_use_dedicated_identity(app):
+    app.config["BACKUP_DB_USER"] = "backup-user"
+    app.config["BACKUP_DB_PASSWORD"] = "backup-secret"
+    assert backups._backup_db_credentials() == ("backup-user", "backup-secret")

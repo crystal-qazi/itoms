@@ -85,6 +85,7 @@
       {% if can_manage_directory %}<a class="app-nav-link" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>{% endif %}
       {% if can_manage_role_permissions %}<a class="app-nav-link" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>{% endif %}
       {% if can_manage_system_settings %}<a class="app-nav-link" href="{{ url_for('system_settings.index') }}">System Settings</a>{% endif %}
+      {% if can_manage_backups or can_restore_backups %}<a class="app-nav-link" href="{{ url_for('backups.index') }}">Backup &amp; Recovery</a>{% endif %}
     </aside>
     <main id="main-content" class="app-main" tabindex="-1">
       {% with messages = get_flashed_messages(with_categories=true) %}

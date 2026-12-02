@@ -135,13 +135,15 @@ def create_app(config_class: type[Config] = Config) -> Flask:
             "notifications", "approvals",
         )
         if current_app.testing:
-            return {"can_manage_system_settings": False,
+            return {"can_manage_backups": False, "can_restore_backups": False,
+                    "can_manage_system_settings": False,
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
                     "enabled_modules": {key: True for key in module_keys}}
         employee_id = getattr(g, "employee_id", None)
         if not employee_id:
-            return {"can_manage_system_settings": False,
+            return {"can_manage_backups": False, "can_restore_backups": False,
+                    "can_manage_system_settings": False,
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
                     "enabled_modules": {}}
@@ -150,6 +152,8 @@ def create_app(config_class: type[Config] = Config) -> Flask:
             from itoms.services.system_settings import list_enabled_module_keys
             enabled = list_enabled_module_keys()
             return {
+                "can_manage_backups": has_permission(employee_id, "backup.manage"),
+                "can_restore_backups": has_permission(employee_id, "backup.restore"),
                 "can_manage_system_settings": has_permission(employee_id, "system.settings.manage"),
                 "can_manage_directory": has_permission(employee_id, "identity.directory.manage"),
                 "can_manage_role_permissions": has_permission(employee_id, "identity.roles.permissions.manage"),
@@ -157,7 +161,8 @@ def create_app(config_class: type[Config] = Config) -> Flask:
             }
         except Exception:
             app.logger.exception("Could not load System Settings navigation context.")
-            return {"can_manage_system_settings": False,
+            return {"can_manage_backups": False, "can_restore_backups": False,
+                    "can_manage_system_settings": False,
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
                     "enabled_modules": {}}
@@ -197,6 +202,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     from itoms.web.sla_admin import sla_admin_bp
     from itoms.web.documents import documents_bp
     from itoms.web.system_settings import system_settings_bp
+    from itoms.web.backups import backups_bp
     app.register_blueprint(health_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(grafana_bp)
@@ -221,5 +227,6 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(sla_admin_bp)
     app.register_blueprint(documents_bp)
     app.register_blueprint(system_settings_bp)
+    app.register_blueprint(backups_bp)
     register_cli(app)
     return app

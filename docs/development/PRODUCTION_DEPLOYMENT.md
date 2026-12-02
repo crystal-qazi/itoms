@@ -28,6 +28,7 @@ Set these values in the service manager or approved secret store; do not rely on
 - `ITOMS_SECRET_KEY`: high-entropy, unique production secret
 - `ITOMS_TOTP_ENCRYPTION_KEY`: valid Fernet key; back it up securely because losing it prevents decryption of enrolled TOTP secrets
 - `ITOMS_DB_HOST`, `ITOMS_DB_PORT`, `ITOMS_DB_NAME`, `ITOMS_DB_USER`, `ITOMS_DB_PASSWORD`
+- `ITOMS_BACKUP_DB_USER`, `ITOMS_BACKUP_DB_PASSWORD`: dedicated least-privilege MySQL identity for backup dumps and isolated restore tests; configure separately from the runtime DB identity in production.
 - `ITOMS_DOCUMENT_STORAGE_ROOT`: dedicated non-web-accessible directory with restrictive service-account permissions
 - `ITOMS_TREND_MICRO_ICAP_HOST`, `ITOMS_TREND_MICRO_ICAP_PORT`, `ITOMS_TREND_MICRO_ICAP_SERVICE`, `ITOMS_TREND_MICRO_ICAP_TIMEOUT`
 - Grafana webhook secret and service identity if Grafana ingestion is enabled

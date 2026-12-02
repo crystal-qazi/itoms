@@ -11,12 +11,14 @@ The ZIP payload is encrypted in authenticated 1 MiB chunks with AES-256-GCM. A p
 ## Configuration
 
 1. Create a dedicated absolute backup directory outside application and document web roots; restrict access to the ITOMS service account and approved operators.
-2. Set \`ITOMS_BACKUP_ROOT\`.
-3. Install MySQL client tools (\`mysqldump\` and \`mysql\`) on the application host.
-4. Apply migration 050 with \`flask --app itoms db-migrate\`.
-5. Assign \`backup.manage\` to backup operators and \`backup.restore\` only to designated recovery testers through Role & Permission Administration.
-6. Pre-create an empty disposable MySQL schema with prefix \`itoms_restore_test_\`, e.g. \`itoms_restore_test_manual\`; set \`ITOMS_BACKUP_RESTORE_TEST_DB_NAME\`. The runtime database account must be able to connect and create tables there.
-7. Ensure document storage is configured and readable before DOCUMENTS or FULL backups.
+2. Set `ITOMS_BACKUP_ROOT`.
+3. Install MySQL client tools (`mysqldump` and `mysql`) on the application host.
+4. In production, set `ITOMS_BACKUP_DB_USER` and `ITOMS_BACKUP_DB_PASSWORD` to a dedicated least-privilege account for schema dumps and the isolated restore-test schema. Configure both values together. Grant source-schema SELECT, SHOW VIEW, TRIGGER and EVENT access; grant the required CREATE/ALTER/INSERT/INDEX/ROUTINE/TRIGGER/EVENT privileges only on the disposable restore-test schema. The runtime DB credential fallback is intended only for development/test.
+5. Open **Backup & Recovery** from the ITOMS Administration navigation to create, verify and restore-test backups; CLI commands remain available for controlled automation.
+6. Apply migration 050 with `flask --app itoms db-migrate`.
+7. Assign `backup.manage` to backup operators and `backup.restore` only to designated recovery testers through Role & Permission Administration.
+8. Pre-create an empty disposable MySQL schema with prefix `itoms_restore_test_`, e.g. `itoms_restore_test_manual`; set `ITOMS_BACKUP_RESTORE_TEST_DB_NAME`. The backup database account must be able to connect and create tables there.
+9. Ensure document storage is configured and readable before DOCUMENTS or FULL backups.
 
 ## Commands
 
