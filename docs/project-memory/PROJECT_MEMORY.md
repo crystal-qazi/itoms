@@ -657,3 +657,11 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - No schema migration was needed. Manual SQA browser pagination QA, screen-reader testing and wider sustained cross-service concurrency/load testing remain open.
 - Focused record: [SQA_HARDENING_2026-12-01.md](./SQA_HARDENING_2026-12-01.md).
 - User reaffirmed scope: only `main` and `feature/itoms-foundation`; Hatchable preview work is out of scope. Keep application code on the feature branch and canonical project memory on `main`; do not merge the divergent histories without explicit approval.
+
+## 2026-12-02 — SQA browser verification closed; next engineering priority
+
+- Closed the defined SQA manual browser-functional verification scope as COMPLETE on `feature/itoms-foundation`. The evidence report is `docs/qa/SQA_BROWSER_VALIDATION_2026-12-02.md`; 16 scenarios PASS, 0 FAIL, 1 BLOCKED (SQA-011, browser transition precondition not seeded; gate rejection verified at service level).
+- Duplicate SQA case-key HTTP 500 was fixed and browser-reverified. Final pushed commit: `2746bc93f103a4376867624bc5667f46dc5df77f`. Automated verification reported 279 unit tests and 94 MySQL integration tests passing, migrations idempotent, pip-audit clean and Bandit 0 High.
+- This closure applies only to SQA browser-functional verification. Screen-reader testing, broader cross-service sustained concurrency/load, production configuration, deployment rehearsal and backup/restore validation remain open.
+- Next recommended ITOMS engineering priority: backup integrity verification and isolated restore workflow/runbook. Preserve encrypted-backup and key-separation requirements; validate integrity and repeatable restores in an isolated non-production environment. Do not perform production restore or destructive tests without explicit authorization.
+- Branch rules remain unchanged: implementation/status on `feature/itoms-foundation`, canonical memory on `main`; no merge, deployment or Hatchable work.
