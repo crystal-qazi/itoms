@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hashlib
 from pathlib import Path
-from itoms.db.connection import get_connection
+from itoms.db.connection import get_migration_connection
 MIGRATION_DIR = Path(__file__).parent / "versions"
 LOCK_NAME = "itoms_schema_migrations"
 
@@ -76,7 +76,7 @@ def split_sql_statements(sql_text: str) -> list[str]:
 
 def apply_migrations() -> list[str]:
     """Apply pending SQL migrations; refuse silently changed applied migrations."""
-    conn = get_connection()
+    conn = get_migration_connection()
     applied_now: list[str] = []
     cur = conn.cursor()
     locked = False

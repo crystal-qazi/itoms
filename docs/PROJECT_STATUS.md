@@ -31,9 +31,9 @@ Production branch: `main` (not modified)
 
 ## Operational configuration still required
 
-- Configure MySQL production credentials and secrets using the deployment environment.
+- Configure MySQL production credentials and secrets using the deployment environment. Separate runtime, migration and backup DB identities are now supported; production preflight validates their configuration.
 - Configure document storage outside the web root and a reachable Trend Micro ICAP service. Until configured, uploaded documents remain quarantined.
-- Schedule trusted workers for in-app notification outbox processing, stale outbox recovery, incident SLA escalation and retrying approved document deletions blocked in `PENDING_DELETE`. The app does not install a scheduler.
+- Schedule trusted workers for in-app notification outbox processing, stale outbox recovery, incident SLA escalation and retrying approved document deletions blocked in `PENDING_DELETE`. The app does not install a scheduler; candidate Windows Task Scheduler/systemd intervals and monitoring guidance are documented.
 - Configure Grafana webhook identity/secret and service employee identity.
 - The secure SMTP email outbox worker is implemented; configure production SMTP credentials and approve sender identity, message content/privacy policy and schedule before enabling email delivery.
 
@@ -46,7 +46,7 @@ Production branch: `main` (not modified)
 - Recurring-incident detection and richer Problem Management analytics.
 - Richer Service Request aggregate analytics beyond the new personal workload dashboard and shared saved-report builder.
 - Final security evidence: deterministic TEAM membership, MANAGED_TEAMS manager-mapping, employee-deactivation and role-permission revocation races are covered in MySQL 8.4 CI, alongside MANAGED_TEAMS positive/negative scope checks and REPEATABLE-READ/index-plan assertions. `pip-audit` reports no known vulnerabilities after upgrading `cryptography` to 50.x; the Bandit high-severity/high-confidence gate passes. Remaining security gates are wider cross-service deadlock/concurrency stress, production-like data-volume/load evidence, and manual security/accessibility review. Representative Service Request audit/notification rollback tests are covered by CI-verified MySQL regressions documented in `docs/engineering/SERVICE_REQUESTS_SKILL_VALIDATION.md`.
-- Full security assessment, accessibility audit, browser-based end-to-end QA, production configuration validation, deployment rehearsal and restore drill.
+- Full security assessment, accessibility audit, browser-based end-to-end QA, production configuration validation, deployment rehearsal and restore drill. A read-only `deployment-preflight` CLI now checks production flags, database/migration state, separate credentials, storage separation, backup restore schema and ICAP TCP reachability; it does not replace owner acceptance.
 - AI/RAG is intentionally deferred from the initial release.
 
 ## Engineering standards and representative validation

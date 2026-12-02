@@ -189,3 +189,20 @@ def register_cli(app: Flask) -> None:
             click.echo(f"{row['backup_history_id']} | {row['operation_type']} | {row['backup_type']} | "
                        f"{row['status']} | {row['created_at']} | "
                        f"{row.get('relative_path') or row.get('target_reference') or ''}")
+
+
+    @app.cli.command("deployment-preflight")
+    @click.option("--skip-connectivity", is_flag=True,
+                  help="Skip MySQL and ICAP network probes; skipped checks still block a READY result.")
+    def deployment_preflight_command(skip_connectivity: bool) -> None:
+        """Run read-only production configuration, database, storage and scanner checks."""
+        from itoms.services.deployment_preflight import inspect_production_readiness
+        report = inspect_production_readiness(skip_connectivity=skip_connectivity)
+        for item in report["checks"]:
+            click.echo(f"[{item['state']}] {item['name']}: {item['message']}")
+        click.echo(
+            f"Preflight: {report['failed']} failure(s), {report['warnings']} warning(s), "
+            f"{report['skipped']} skipped check(s)."
+        )
+        if not report["ready"]:
+            raise click.ClickException("Production preflight is BLOCKED; resolve failures and rerun.")

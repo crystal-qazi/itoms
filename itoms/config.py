@@ -29,6 +29,8 @@ class Config:
     DB_NAME = os.getenv("ITOMS_DB_NAME", "itoms_dev")
     DB_USER = os.getenv("ITOMS_DB_USER", "itoms_app")
     DB_PASSWORD = os.getenv("ITOMS_DB_PASSWORD", "")
+    MIGRATION_DB_USER = os.getenv("ITOMS_MIGRATION_DB_USER")
+    MIGRATION_DB_PASSWORD = os.getenv("ITOMS_MIGRATION_DB_PASSWORD")
     DB_CONNECT_TIMEOUT = int(os.getenv("ITOMS_DB_CONNECT_TIMEOUT", "5"))
     LOG_LEVEL = os.getenv("ITOMS_LOG_LEVEL", "INFO")
     TOTP_ENCRYPTION_KEY = os.getenv("ITOMS_TOTP_ENCRYPTION_KEY")

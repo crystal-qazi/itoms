@@ -131,3 +131,39 @@ def test_app_startup_accepts_scan_bypass_in_development(monkeypatch):
     app = create_app(DevelopmentWithoutScan)
     assert app.config["DOCUMENT_ANTIVIRUS_SCAN"] is False
     assert app.config["ENVIRONMENT"] == "development"
+
+
+def test_app_factory_enforces_production_cookie_security_defaults():
+    from itoms import create_app
+
+    class ProductionCookieConfig(Config):
+        TESTING = False
+        SECRET_KEY = "production-test-secret-that-is-long-enough"
+        ENVIRONMENT = "production"
+        AUTH_BYPASS = False
+        DOCUMENT_ANTIVIRUS_SCAN = True
+        TOTP_ENCRYPTION_KEY = Fernet.generate_key().decode("ascii")
+
+    app = create_app(ProductionCookieConfig)
+    assert app.config["SESSION_COOKIE_SECURE"] is True
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+    assert app.config["PERMANENT_SESSION_LIFETIME"] == 3600
+
+
+def test_app_factory_keeps_http_development_cookie_accessible():
+    from itoms import create_app
+
+    class DevelopmentCookieConfig(Config):
+        TESTING = False
+        SECRET_KEY = "development-test-secret-that-is-long-enough"
+        ENVIRONMENT = "development"
+        AUTH_BYPASS = False
+        DOCUMENT_ANTIVIRUS_SCAN = True
+        TOTP_ENCRYPTION_KEY = Fernet.generate_key().decode("ascii")
+
+    app = create_app(DevelopmentCookieConfig)
+    assert app.config["SESSION_COOKIE_SECURE"] is False
+    assert app.config["SESSION_COOKIE_HTTPONLY"] is True
+    assert app.config["SESSION_COOKIE_SAMESITE"] == "Lax"
+    assert app.config["PERMANENT_SESSION_LIFETIME"] == 3600

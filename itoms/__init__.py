@@ -16,10 +16,15 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     if app.config.get("TESTING"):
         app.config.setdefault("SECRET_KEY", "test-only-key")
     config_class.validate(app.config)
-    app.config.setdefault("SESSION_COOKIE_HTTPONLY", True)
-    app.config.setdefault("SESSION_COOKIE_SAMESITE", "Lax")
-    app.config.setdefault("SESSION_COOKIE_SECURE", (not app.config.get("TESTING", False) and app.config.get("ENVIRONMENT") != "development"))
-    app.config.setdefault("PERMANENT_SESSION_LIFETIME", 3600)
+    # Flask pre-populates these keys with permissive defaults, so setdefault()
+    # does not enforce ITOMS policy. Assign them explicitly after all env overrides.
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.config["SESSION_COOKIE_SECURE"] = (
+        not app.config.get("TESTING", False)
+        and str(app.config.get("ENVIRONMENT", "")).strip().lower() != "development"
+    )
+    app.config["PERMANENT_SESSION_LIFETIME"] = 3600
     app.config.setdefault("MAX_CONTENT_LENGTH", 1024 * 1024)
     configure_logging(app.config.get("LOG_LEVEL", "INFO"))
 
