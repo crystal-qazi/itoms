@@ -111,9 +111,15 @@ def _backup_db_credentials() -> tuple[str, str]:
     password = cfg.get("BACKUP_DB_PASSWORD")
     if bool(user) != bool(password):
         raise BackupError("Configure both ITOMS_BACKUP_DB_USER and ITOMS_BACKUP_DB_PASSWORD together.")
-    if user:
-        return str(user), str(password)
-    return str(cfg["DB_USER"]), str(cfg["DB_PASSWORD"])
+    environment = str(cfg.get("ENVIRONMENT", "")).strip().lower()
+    explicitly_configured = bool(user)
+    if not explicitly_configured:
+        if environment in {"production", "staging"} and not cfg.get("TESTING"):
+            raise BackupError("A separate backup database identity is required in production and staging.")
+        user, password = cfg["DB_USER"], cfg["DB_PASSWORD"]
+    elif str(user) in {str(cfg.get("DB_USER")), str(cfg.get("MIGRATION_DB_USER"))}:
+        raise BackupError("Backup database identity must be separate from runtime and migration identities.")
+    return str(user), str(password)
 
 
 def _mysql_options(directory: Path) -> Path:

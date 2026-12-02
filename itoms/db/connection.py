@@ -31,8 +31,8 @@ def get_migration_connection():
                 "A separate migration database identity is required in production and staging."
             )
         user, password = cfg["DB_USER"], cfg["DB_PASSWORD"]
-    elif str(user) == str(cfg.get("DB_USER")):
-        raise RuntimeError("Migration database identity must be separate from the application runtime identity.")
+    elif str(user) in {str(cfg.get("DB_USER")), str(cfg.get("BACKUP_DB_USER"))}:
+        raise RuntimeError("Migration database identity must be separate from runtime and backup identities.")
     return mysql.connector.connect(
         host=cfg["DB_HOST"], port=cfg["DB_PORT"], database=cfg["DB_NAME"],
         user=user, password=password,

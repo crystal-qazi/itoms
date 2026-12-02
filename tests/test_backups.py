@@ -117,3 +117,27 @@ def test_failure_history_records_reason_class_without_exception_message(monkeypa
     assert captured["related"] == 12
     assert captured["details"] == {"reason": "ValueError"}
     assert "must-not-be-recorded" not in repr(captured)
+
+
+def test_production_backup_refuses_runtime_database_fallback(app):
+    app.config.update(ENVIRONMENT="production", TESTING=False,
+                      DB_USER="itoms_runtime", DB_PASSWORD="runtime-secret",
+                      BACKUP_DB_USER=None, BACKUP_DB_PASSWORD=None)
+    with pytest.raises(backups.BackupError, match="separate backup database identity"):
+        backups._backup_db_credentials()
+
+
+def test_backup_database_identity_cannot_be_migration_or_runtime_account(app):
+    app.config.update(ENVIRONMENT="production", TESTING=False,
+                      DB_USER="itoms_runtime", DB_PASSWORD="runtime-secret",
+                      MIGRATION_DB_USER="itoms_migrator",
+                      BACKUP_DB_USER="itoms_migrator",
+                      BACKUP_DB_PASSWORD="backup-secret")
+    with pytest.raises(backups.BackupError, match="separate from runtime and migration"):
+        backups._backup_db_credentials()
+
+
+def test_development_backup_database_can_fall_back_to_runtime_identity(app):
+    app.config.update(ENVIRONMENT="development", TESTING=False,
+                      BACKUP_DB_USER=None, BACKUP_DB_PASSWORD=None)
+    assert backups._backup_db_credentials() == ("test-user", "test-password")

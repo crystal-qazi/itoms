@@ -180,20 +180,48 @@ def _restore_schema_probe(checks: list[dict[str, str]]) -> None:
         _result(checks, "Isolated restore schema", "FAIL",
                 "Must be a separate schema named itoms_restore_test_*.")
         return
-    conn = None
-    cur = None
+    source_conn = None
+    source_cur = None
     try:
-        conn = mysql.connector.connect(
+        source_conn = mysql.connector.connect(
+            host=cfg["DB_HOST"], port=cfg["DB_PORT"], database=cfg["DB_NAME"],
+            user=user, password=password,
+            connection_timeout=cfg.get("DB_CONNECT_TIMEOUT", 5),
+        )
+        source_cur = source_conn.cursor()
+        source_cur.execute("SELECT VERSION(), DATABASE()")
+        version, database_name = source_cur.fetchone()
+        if not str(version).startswith("8.4.") or str(database_name) != str(cfg.get("DB_NAME")):
+            _result(checks, "Backup source schema access", "FAIL",
+                    "Backup identity did not connect to the configured MySQL 8.4 source schema.")
+        else:
+            _result(checks, "Backup source schema access", "PASS",
+                    "Backup identity can connect to the configured MySQL 8.4 source schema.")
+            _result(checks, "Backup dump privileges", "WARN",
+                    "This read-only probe does not prove SHOW VIEW/TRIGGER/EVENT dump grants; verify the approved source-schema grants.")
+    except mysql.connector.Error as exc:
+        _result(checks, "Backup source schema access", "FAIL",
+                f"Backup identity cannot connect to the source schema ({type(exc).__name__}).")
+    finally:
+        if source_cur is not None:
+            source_cur.close()
+        if source_conn is not None:
+            source_conn.close()
+
+    target_conn = None
+    target_cur = None
+    try:
+        target_conn = mysql.connector.connect(
             host=cfg["DB_HOST"], port=cfg["DB_PORT"], database=schema,
             user=user, password=password,
             connection_timeout=cfg.get("DB_CONNECT_TIMEOUT", 5),
         )
-        cur = conn.cursor()
-        cur.execute(
+        target_cur = target_conn.cursor()
+        target_cur.execute(
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=%s",
             (schema,),
         )
-        count = int(cur.fetchone()[0])
+        count = int(target_cur.fetchone()[0])
         if count:
             _result(checks, "Isolated restore schema", "FAIL",
                     "Restore-test schema is not empty; do not overwrite it.")
@@ -206,10 +234,10 @@ def _restore_schema_probe(checks: list[dict[str, str]]) -> None:
         _result(checks, "Isolated restore schema", "FAIL",
                 f"Backup identity cannot access the configured restore-test schema ({type(exc).__name__}).")
     finally:
-        if cur is not None:
-            cur.close()
-        if conn is not None:
-            conn.close()
+        if target_cur is not None:
+            target_cur.close()
+        if target_conn is not None:
+            target_conn.close()
 
 
 def inspect_production_readiness(*, skip_connectivity: bool = False) -> dict[str, Any]:

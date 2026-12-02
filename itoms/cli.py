@@ -206,3 +206,4 @@ def register_cli(app: Flask) -> None:
         )
         if not report["ready"]:
             raise click.ClickException("Production preflight is BLOCKED; resolve failures and rerun.")
+        click.echo("Automated preflight checks passed. Review WARN items and complete owner acceptance; this is not a go-live approval.")

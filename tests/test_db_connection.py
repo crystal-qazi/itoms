@@ -65,3 +65,13 @@ def test_migration_connection_refuses_same_user_as_runtime(monkeypatch, app):
                         lambda **_: pytest.fail("must reject before connecting"))
     with pytest.raises(RuntimeError, match="must be separate"):
         connection.get_migration_connection()
+
+
+def test_migration_connection_refuses_backup_identity(monkeypatch, app):
+    app.config["MIGRATION_DB_USER"] = "shared-account"
+    app.config["MIGRATION_DB_PASSWORD"] = "migration-secret"
+    app.config["BACKUP_DB_USER"] = "shared-account"
+    monkeypatch.setattr(connection.mysql.connector, "connect",
+                        lambda **_: pytest.fail("must reject before connecting"))
+    with pytest.raises(RuntimeError, match="separate from runtime and backup"):
+        connection.get_migration_connection()
