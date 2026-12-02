@@ -2,7 +2,7 @@
 
 - **Date:** 2026-12-02
 - **Branch:** `feature/itoms-foundation`
-- **Companion fix commit:** (pending — see "Defects found & fixed")
+- **Companion fix commit:** `2746bc93f103a4376867624bc5667f46dc5df77f` (pushed to `origin/feature/itoms-foundation`)
 - **Automated baselines:** unit `tests/` (excl. integration) **279 passed**; MySQL integration `tests/integration` **94 passed** (`itoms_qa_sqa`); migrations re-run twice (idempotent, 0 applied on both runs); `pip-audit` **no known vulnerabilities**; `bandit` **0 High** (Medium findings are pre-existing `FOR UPDATE`-suffixed parameterized-SQL patterns — bind-tuple parameters are passed separately, not inlined into the query string).
 
 ## Test environment
