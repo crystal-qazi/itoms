@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Ticket Attachments · ITOMS{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">DOCUMENTS</p><h1>Ticket Attachments</h1><p class="text-secondary mb-0">Documents attached to this {{ ticket_type }} (ID {{ ticket_id }}).</p></div></div>
+<section class="panel-card mt-4">
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead><tr><th>Filename</th><th>Size</th><th>Classification</th><th>Scan</th><th>Lifecycle</th><th>Attached by</th><th>Attached at</th><th class="text-end">Actions</th></tr></thead>
+      <tbody>
+      {% for link in links %}
+      <tr>
+        <td><a href="{{ url_for('documents.download', file_id=link.file_id) }}">{{ link.original_filename }}</a></td>
+        <td>{{ link.file_size_bytes | intformat }}</td>
+        <td>{{ link.classification }}</td>
+        <td>{{ link.scan_status }}</td>
+        <td>{{ link.lifecycle_status }}</td>
+        <td>{{ link.attached_by }}</td>
+        <td>{{ link.attached_at }}</td>
+        <td class="text-end">
+          <form method="post" action="{{ url_for('documents.ticket_detach', ticket_type=ticket_type, ticket_id=ticket_id) }}" class="d-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+            <input type="hidden" name="file_id" value="{{ link.file_id }}">
+            <button class="btn btn-sm btn-outline-secondary">Detach</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="8" class="text-secondary">No documents are attached to this ticket.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

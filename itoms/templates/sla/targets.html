@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}SLA Target Policies · ITOMS{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Incident SLA Targets</h1><p class="text-secondary mb-0">Author first-response and resolution target minutes per priority. Paused priorities are excluded from new-ticket SLA deadlines and escalation workers.</p></div><span class="status-pill">24×7 elapsed minutes</span></div>
+<section class="panel-card mt-4"><div class="panel-heading"><div><h2>Current target policies</h2><p>Editing a row updates the policy atomically; changes are audited.</p></div></div>
+{% if policies %}<div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>Priority</th><th>First response (min)</th><th>Resolution (min)</th><th>Active</th><th>Paused</th><th class="text-end">Actions</th></tr></thead><tbody>{% for item in policies %}<tr>
+  <td><strong>{{ item.priority }}</strong></td>
+  <td>{{ item.first_response_minutes }}</td>
+  <td>{{ item.resolution_minutes }}</td>
+  <td>{{ 'Yes' if item.is_active else 'No' }}</td>
+  <td>{{ 'Yes' if item.is_paused else 'No' }}</td>
+  <td class="text-end">
+    {% if item.is_paused %}
+    <form method="post" action="{{ url_for('sla_admin.resume_target', priority=item.priority) }}" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+      <button class="btn btn-sm btn-outline-success">Resume</button>
+    </form>
+    {% else %}
+    <form method="post" action="{{ url_for('sla_admin.pause_target', priority=item.priority) }}" class="d-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+      <button class="btn btn-sm btn-outline-warning">Pause</button>
+    </form>
+    {% endif %}
+  </td>
+</tr>{% endfor %}</tbody></table>{% else %}<p class="text-secondary">No target policies are configured. Use the form below to add one.</p>{% endif %}</section>
+<section class="panel-card mt-4"><div class="panel-heading"><div><h2>Add or update a target policy</h2><p>Priority uniquely identifies a target policy.</p></div></div>
+<form method="post" action="{{ url_for('sla_admin.upsert_target') }}" class="row g-3 mt-1"><input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
+<div class="col-6 col-md-3"><label class="form-label" for="target-priority">Priority</label><select class="form-select" id="target-priority" name="priority"><option>LOW</option><option>MEDIUM</option><option>HIGH</option><option>CRITICAL</option></select></div>
+<div class="col-6 col-md-3"><label class="form-label" for="target-fr">First response (minutes)</label><input class="form-control" id="target-fr" name="first_response_minutes" type="number" min="1" max="10800" value="30" required></div>
+<div class="col-6 col-md-3"><label class="form-label" for="target-res">Resolution (minutes)</label><input class="form-control" id="target-res" name="resolution_minutes" type="number" min="1" max="10800" value="240" required></div>
+<div class="col-6 col-md-3"><label class="form-label" for="target-active">Active</label><select class="form-select" id="target-active" name="is_active"><option value="1">Yes</option><option value="0">No</option></select></div>
+<div class="col-12"><button class="btn btn-primary" type="submit">Save target policy</button></div></form></section>
+{% endblock %}

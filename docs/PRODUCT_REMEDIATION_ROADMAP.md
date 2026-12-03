@@ -63,6 +63,8 @@ Priorities: **P1** blocks real deployment or breaks a product promise · **P2** 
 
 ## Phase D — SLA authoring + operational breadth (P2)
 
+**Implementation in progress — 2026-12-03:** first SLA target CRUD, ticket document attachment, and SLA pause/resume implemented on `feature/phase-d-sla-authoring`. Migrations 052 (seed SLA targets), 053 (ticket_document_links), and 054 (is_paused) are committed. `sla-process-targets` CLI alias added. IT calendar, Knowledge base / Software Support, and module depth pass remain for follow-up sub-phases. Unit tests: 344 passed, 0 failed. CI pending.
+
 9. **SLA management UI.**
    - CRUD for `incident_sla_policies` (per priority first-response/resolution minutes) and escalation policies; business-hours calendar support; pause/resume on PENDING; a scheduler entry point (cron/systemd timer documented) so CLI workers run unattended.
 

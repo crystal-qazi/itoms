@@ -1230,6 +1230,170 @@ def retry_pending_document_deletions(*, batch_size: int = 25) -> dict[str, int]:
     return {"completed": completed, "failed": failed, "skipped": skipped}
 
 
+def attach_document_to_ticket(
+    *, actor_employee_id: int, ticket_type: str, ticket_id: int, file_id: int,
+) -> None:
+    """Attach an existing managed document to an incident, service request or change.
+
+    Reuses the managed-documents pipeline; no parallel upload path.
+    The caller must hold the relevant ticket read permission and
+    ``document.upload`` (or folder UPLOAD access) for the document.
+    """
+    ticket_type = (ticket_type or "").strip().lower()
+    if ticket_type not in {"incident", "service_request", "change"}:
+        raise DocumentError("Ticket type must be incident, service request or change.")
+    if (not isinstance(ticket_id, int) or isinstance(ticket_id, bool) or ticket_id <= 0
+            or not isinstance(file_id, int) or isinstance(file_id, bool) or file_id <= 0):
+        raise DocumentError("Ticket or document reference is invalid.")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        # Verify the document exists and the caller can read it.
+        cur.execute(
+            """SELECT file_id, uploaded_by, lifecycle_status, scan_status
+               FROM managed_files WHERE file_id=%s""",
+            (file_id,),
+        )
+        doc = cur.fetchone()
+        if not doc:
+            raise DocumentError("Document was not found.")
+        doc_context = _document_resource_context(
+            owner_employee_id=doc["uploaded_by"], file_id=file_id,
+        )
+        if not has_permission_in_transaction(
+            cur, actor_employee_id, "document.read", doc_context,
+            lock_employee_ids=[actor_employee_id],
+        ):
+            raise DocumentError("Document was not found.")
+
+        # Verify the ticket exists and the caller can read it.
+        table = {
+            "incident": "incident_tickets",
+            "service_request": "service_requests",
+            "change": "change_requests",
+        }[ticket_type]
+        ticket_col = "ticket_id" if ticket_type == "incident" else "id"
+        cur.execute(
+            f"SELECT 1 FROM {table} WHERE {ticket_col}=%s",  # noqa: S608
+            (ticket_id,),
+        )
+        if not cur.fetchone():
+            raise DocumentError("Ticket was not found.")
+
+        # Check the relevant ticket read permission.
+        ticket_perm = {
+            "incident": "incident.read",
+            "service_request": "service_request.read",
+            "change": "change.read",
+        }[ticket_type]
+        if not has_permission_in_transaction(
+            cur, actor_employee_id, ticket_perm, None,
+        ):
+            raise DocumentError("Not authorized to attach documents to this ticket.")
+
+        cur.execute(
+            """INSERT IGNORE INTO ticket_document_links
+               (ticket_type, ticket_id, file_id, attached_by)
+               VALUES (%s, %s, %s, %s)""",
+            (ticket_type, ticket_id, file_id, actor_employee_id),
+        )
+        if cur.rowcount == 0:
+            raise DocumentError("Document is already attached to this ticket.")
+        cur.execute(
+            """INSERT INTO audit_events
+               (actor_employee_id, event_key, target_type, target_id, outcome, details)
+               VALUES (%s, 'DOCUMENT_TICKET_ATTACHED', 'ticket_document_link', %s, 'SUCCESS',
+                       JSON_OBJECT('ticket_type', %s, 'ticket_id', %s, 'file_id', %s))""",
+            (actor_employee_id, f"{ticket_type}:{ticket_id}", ticket_type, ticket_id, file_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def detach_document_from_ticket(
+    *, actor_employee_id: int, ticket_type: str, ticket_id: int, file_id: int,
+) -> None:
+    """Detach a managed document from a ticket. Does not delete the document."""
+    ticket_type = (ticket_type or "").strip().lower()
+    if ticket_type not in {"incident", "service_request", "change"}:
+        raise DocumentError("Ticket type must be incident, service request or change.")
+    if (not isinstance(ticket_id, int) or isinstance(ticket_id, bool) or ticket_id <= 0
+            or not isinstance(file_id, int) or isinstance(file_id, bool) or file_id <= 0):
+        raise DocumentError("Ticket or document reference is invalid.")
+
+    conn = get_connection()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            """SELECT link_id, attached_by FROM ticket_document_links
+               WHERE ticket_type=%s AND ticket_id=%s AND file_id=%s""",
+            (ticket_type, ticket_id, file_id),
+        )
+        link = cur.fetchone()
+        if not link:
+            raise DocumentError("No attachment found for this document and ticket.")
+
+        # Only the person who attached it or someone with document.upload can detach.
+        if link["attached_by"] != actor_employee_id and not has_permission_in_transaction(
+            cur, actor_employee_id, "document.upload", None,
+        ):
+            raise DocumentError("Not authorized to detach this document.")
+
+        cur.execute(
+            "DELETE FROM ticket_document_links WHERE link_id=%s",
+            (link["link_id"],),
+        )
+        cur.execute(
+            """INSERT INTO audit_events
+               (actor_employee_id, event_key, target_type, target_id, outcome, details)
+               VALUES (%s, 'DOCUMENT_TICKET_DETACHED', 'ticket_document_link', %s, 'SUCCESS',
+                       JSON_OBJECT('ticket_type', %s, 'ticket_id', %s, 'file_id', %s))""",
+            (actor_employee_id, f"{ticket_type}:{ticket_id}", ticket_type, ticket_id, file_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+
+def list_ticket_document_links(
+    *, ticket_type: str, ticket_id: int,
+) -> list[dict]:
+    """Return all documents currently attached to a ticket."""
+    ticket_type = (ticket_type or "").strip().lower()
+    if ticket_type not in {"incident", "service_request", "change"}:
+        raise DocumentError("Ticket type must be incident, service request or change.")
+    if not isinstance(ticket_id, int) or isinstance(ticket_id, bool) or ticket_id <= 0:
+        raise DocumentError("Ticket reference is invalid.")
+
+    conn = get_connection()
+    cur = conn.cursor(dictionary=True)
+    try:
+        cur.execute(
+            """SELECT l.link_id, f.file_id, f.original_filename, f.file_size_bytes,
+                      f.classification, f.scan_status, f.lifecycle_status,
+                      l.attached_by, l.attached_at
+               FROM ticket_document_links l
+               JOIN managed_files f ON f.file_id = l.file_id
+               WHERE l.ticket_type=%s AND l.ticket_id=%s
+               ORDER BY l.attached_at DESC, l.link_id DESC""",
+            (ticket_type, ticket_id),
+        )
+        return cur.fetchall()
+    finally:
+        cur.close()
+        conn.close()
+
+
 FOLDER_ACCESS_LEVELS = {"READ": 1, "UPLOAD": 2, "MANAGE": 3}
 
 

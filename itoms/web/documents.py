@@ -15,6 +15,7 @@ from itoms.services.documents import (
     list_document_versions, download_document_version, restore_document_version,
     archive_document, permanently_delete_document, list_document_folders,
     create_document_folder, set_document_folder_access,
+    attach_document_to_ticket, detach_document_from_ticket, list_ticket_document_links,
 )
 
 documents_bp = Blueprint("documents", __name__, url_prefix="/documents")
@@ -284,3 +285,72 @@ def download(file_id: int):
     response.headers["Pragma"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@documents_bp.post("/ticket/<ticket_type>/<int:ticket_id>/attach")
+@login_required
+def ticket_attach(ticket_type: str, ticket_id: int):
+    """Attach an existing managed document to an incident, service request or change."""
+    if not _valid_csrf():
+        return "Invalid request token", 400
+    file_id_raw = request.form.get("file_id", "")
+    try:
+        file_id = int(file_id_raw)
+    except (ValueError, TypeError):
+        flash("A valid document reference is required.", "danger")
+        return redirect(url_for("documents.index"))
+    try:
+        attach_document_to_ticket(
+            actor_employee_id=g.employee_id,
+            ticket_type=ticket_type,
+            ticket_id=ticket_id,
+            file_id=file_id,
+        )
+        flash("Document attached to ticket.", "success")
+    except (DocumentError, ValueError) as exc:
+        flash(str(exc) or "Could not attach document to ticket.", "danger")
+    return redirect(url_for("documents.index"))
+
+
+@documents_bp.post("/ticket/<ticket_type>/<int:ticket_id>/detach")
+@login_required
+def ticket_detach(ticket_type: str, ticket_id: int):
+    """Detach a managed document from a ticket without deleting it."""
+    if not _valid_csrf():
+        return "Invalid request token", 400
+    file_id_raw = request.form.get("file_id", "")
+    try:
+        file_id = int(file_id_raw)
+    except (ValueError, TypeError):
+        flash("A valid document reference is required.", "danger")
+        return redirect(url_for("documents.index"))
+    try:
+        detach_document_from_ticket(
+            actor_employee_id=g.employee_id,
+            ticket_type=ticket_type,
+            ticket_id=ticket_id,
+            file_id=file_id,
+        )
+        flash("Document detached from ticket.", "success")
+    except (DocumentError, ValueError) as exc:
+        flash(str(exc) or "Could not detach document from ticket.", "danger")
+    return redirect(url_for("documents.index"))
+
+
+@documents_bp.get("/ticket/<ticket_type>/<int:ticket_id>/attachments")
+@login_required
+def ticket_attachments(ticket_type: str, ticket_id: int):
+    """List documents attached to a ticket (read-only rollup)."""
+    from itoms.services.documents import list_ticket_document_links
+    try:
+        links = list_ticket_document_links(ticket_type=ticket_type, ticket_id=ticket_id)
+    except DocumentError:
+        abort(404)
+    return render_template(
+        "documents/ticket_attachments.html",
+        links=links,
+        ticket_type=ticket_type,
+        ticket_id=ticket_id,
+        csrf_token_value=session.get("csrf_token", ""),
+    )
+

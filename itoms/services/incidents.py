@@ -127,7 +127,7 @@ def create_incident(*, actor_employee_id: int, title: str, description: str,
                 raise IncidentError("Category does not exist or is inactive.")
         cur.execute(
             """SELECT first_response_minutes,resolution_minutes
-               FROM incident_sla_policies WHERE priority=%s AND is_active=TRUE""",
+               FROM incident_sla_policies WHERE priority=%s AND is_active=TRUE AND is_paused=FALSE""",
             (priority,),
         )
         sla = cur.fetchone()

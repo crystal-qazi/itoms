@@ -79,7 +79,12 @@ def upsert_escalation_policy(
 
 
 def process_sla_escalations(*, batch_size: int = 200) -> dict:
-    """Create one in-app escalation per ticket/type/level; repeated runs are idempotent."""
+    """Create one in-app escalation per ticket/type/level; repeated runs are idempotent.
+
+    Paused SLA priorities (incident_sla_policies.is_paused = TRUE) are skipped
+    so operators can temporarily suppress escalations for a priority without
+    deleting the policy rows.
+    """
     batch_size = max(1, min(int(batch_size), 1000))
     conn = get_connection()
     cur = conn.cursor(dictionary=True)
@@ -87,14 +92,18 @@ def process_sla_escalations(*, batch_size: int = 200) -> dict:
     notifications_created = 0
     try:
         cur.execute(
-            """SELECT priority,sla_type,escalation_level,after_due_minutes
-               FROM incident_sla_escalation_policies
-               WHERE is_active=TRUE
-               ORDER BY FIELD(priority,'CRITICAL','HIGH','MEDIUM','LOW'),
-                        sla_type,escalation_level"""
+            """SELECT p.priority, p.sla_type, p.escalation_level, p.after_due_minutes,
+                      COALESCE(t.is_paused, FALSE) AS is_paused
+               FROM incident_sla_escalation_policies p
+               LEFT JOIN incident_sla_policies t ON t.priority = p.priority
+               WHERE p.is_active=TRUE
+               ORDER BY FIELD(p.priority,'CRITICAL','HIGH','MEDIUM','LOW'),
+                        p.sla_type, p.escalation_level"""
         )
         policies = cur.fetchall()
         for policy in policies:
+            if policy["is_paused"]:
+                continue
             if policy["sla_type"] == "FIRST_RESPONSE":
                 due_column = "first_response_due_at"
                 condition = "first_responded_at IS NULL AND status NOT IN ('CLOSED','CANCELLED')"

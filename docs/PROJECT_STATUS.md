@@ -239,7 +239,27 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - **Still pending:** local Windows database migration, real browser visual/responsive verification, role-separated live browser verification and confirmation against the user's local config. Migration 051 must be applied on the development database before the audit permission appears. Do not run migrations against production.
 - Branch: `feature/itoms-foundation`; no production database was accessed. Repository hygiene note: a temporary audit route test file was accidentally created on `main` and deleted in the immediate following commit. A tree comparison confirms no net application-file change on `main`; its history contains the create/delete pair.
 
-## Phase B — Mobile and PWA usability — 2026-12-03
+## Phase D — SLA authoring + operational breadth — 2026-12-03
+
+- Implemented on `feature/phase-d-sla-authoring` (from `feature/itoms-foundation`):
+  - Migration 052: seeds default `incident_sla_policies` rows for LOW/MEDIUM/HIGH/CRITICAL so new incidents get SLA deadlines without manual DB edits.
+  - Migration 053: `ticket_document_links` table for attaching managed documents to incidents/service requests/changes; reuses the existing managed-documents pipeline (no parallel upload path).
+  - Migration 054: adds `is_paused` column to `incident_sla_policies`; paused priorities are excluded from new-ticket SLA deadlines and the escalation worker.
+  - `itoms/services/sla_targets.py`: `list_sla_target_policies`, `upsert_sla_target_policy`, `pause_sla`, `resume_sla` with `incident.sla.manage` gating and audit events.
+  - `itoms/web/sla_admin.py`: new `/admin/sla/targets` page (GET + POST) and `/admin/sla/targets/<priority>/pause` + `/resume` routes.
+  - `itoms/templates/sla/targets.html`: SLA target policy editor with pause/resume controls.
+  - `itoms/services/documents.py`: `attach_document_to_ticket`, `detach_document_from_ticket`, `list_ticket_document_links`.
+  - `itoms/web/documents.py`: `/documents/ticket/<type>/<id>/attach`, `/detach`, and `/attachments` routes.
+  - `itoms/cli.py`: `sla-process-targets` CLI alias for the scheduler entry point.
+  - `itoms/services/sla_escalations.py`: `process_sla_escalations` now skips paused priorities.
+  - `itoms/services/incidents.py`: `create_incident` skips paused SLA policies.
+- Unit tests: `tests/test_sla_targets.py` (3 tests), `tests/test_ticket_documents.py` (4 tests) — all 7 pass.
+- MySQL integration tests: `tests/integration/test_sla_targets_mysql.py` (3 tests), `tests/integration/test_ticket_documents_mysql.py` (1 test) — run under `ITOMS_RUN_MYSQL_INTEGRATION=1`.
+- Full unit suite: 344 passed, 0 failed. Compile check: clean.
+- Migrations added: 052, 053, 054. No other schema changes.
+- Branch: `feature/phase-d-sla-authoring`; not merged to main; no deployment.
+- Open items: IT calendar (roadmap item 11), Knowledge base / Software Support (item 12), module depth pass (item 13) remain for follow-up sub-phases. Manual browser acceptance and CI verification are pending.
+- Implementation plan: `docs/qa/PHASE_D_IMPLEMENTATION_PLAN_2026-12-03.md`.
 
 - Implemented a shared navigation partial used by the unchanged desktop sidebar and a mobile Bootstrap Offcanvas panel. The mobile menu includes backdrop and Escape dismissal, Bootstrap focus trapping, aria-expanded updates, focus return and close-on-navigation behavior. At widths up to 600px the mobile toggle appears; a no-JavaScript fallback displays the regular navigation above page content.
 - Completed PWA manifest metadata and 192×192 / 512×512 PNG install icons. The root-scoped service worker uses network-first page navigations with a static offline fallback and cache-first approved static shell assets.

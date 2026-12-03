@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}SLA Escalation Policies · ITOMS{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Incident SLA Escalations</h1><p class="text-secondary mb-0">Configure elapsed-time escalation thresholds for first response and resolution.</p></div><span class="status-pill">24×7 elapsed minutes</span></div>
+<div class="page-heading"><div><p class="eyebrow">ADMINISTRATION</p><h1>Incident SLA Escalations</h1><p class="text-secondary mb-0">Configure elapsed-time escalation thresholds for first response and resolution. <a href="{{ url_for('sla_admin.targets') }}">Edit SLA target policies</a>.</p></div><span class="status-pill">24×7 elapsed minutes</span></div>
 <section class="panel-card mt-4"><div class="panel-heading"><div><h2>Current policies</h2><p>Escalation levels are triggered after the original SLA deadline.</p></div></div>
 {% if policies %}<div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>Priority</th><th>SLA type</th><th>Level</th><th>After due (minutes)</th><th>Active</th></tr></thead><tbody>{% for item in policies %}<tr><td>{{ item.priority }}</td><td>{{ item.sla_type }}</td><td>{{ item.escalation_level }}</td><td>{{ item.after_due_minutes }}</td><td>{{ 'Yes' if item.is_active else 'No' }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
 <section class="panel-card mt-4"><div class="panel-heading"><div><h2>Add or update a policy</h2><p>Priority + SLA type + level uniquely identify a policy.</p></div></div>
