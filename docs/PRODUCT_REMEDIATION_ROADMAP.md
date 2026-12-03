@@ -52,6 +52,8 @@ Priorities: **P1** blocks real deployment or breaks a product promise · **P2** 
 
 ## Phase C — Role-aware dashboard + global search (P1)
 
+**Implementation in progress — 2026-12-03:** first dashboard and metadata-search implementation is committed on `feature/phase-c-dashboards-search`. CI run [47096026849](https://github.com/crystal-qazi/itoms/actions/runs/47096026849) passed (350 Python tests, 97 skipped; 97 MySQL integration tests; all migrations applied twice; compile and security/dependency gates). Department-scoped administrator metrics are used because the bootstrap role is department-scoped. Phase C-specific MySQL scope tests, browser acceptance and search coverage/performance validation remain open. See `docs/qa/PHASE_C_IMPLEMENTATION_PLAN_2026-12-03.md`.
+
 **Kickoff — 2026-12-03:** implementation branch `feature/phase-c-dashboards-search` created from the verified Phase B documentation head. The implementation contract and security/acceptance criteria are recorded in `docs/qa/PHASE_C_IMPLEMENTATION_PLAN_2026-12-03.md`. No Phase C application code or completion claim is included in this kickoff commit yet; module schema/permission mapping and implementation verification are the next engineering steps.
 
 
