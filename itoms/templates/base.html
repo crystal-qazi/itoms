@@ -28,64 +28,64 @@
   <div class="app-body">
     <aside class="app-sidebar" aria-label="Main navigation">
       <div class="nav-section-label">WORKSPACE</div>
-      <a class="app-nav-link active" href="{{ url_for('auth.home') }}">Overview</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint == 'auth.home' else '' }}" href="{{ url_for('auth.home') }}">Overview</a>
       {% if enabled_modules.get('notifications', False) %}
-      <a class="app-nav-link" href="{{ url_for('notifications.index') }}">Notifications</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('notifications.') else '' }}" href="{{ url_for('notifications.index') }}">Notifications</a>
       {% endif %}
       {% if enabled_modules.get('approvals', False) %}
-      <a class="app-nav-link" href="{{ url_for('approvals.inbox') }}">Approval Inbox</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('approvals.') else '' }}" href="{{ url_for('approvals.inbox') }}">Approval Inbox</a>
       {% endif %}
       <div class="nav-section-label mt-4">OPERATIONS</div>
       {% if enabled_modules.get('incidents', False) %}
-      <a class="app-nav-link" href="{{ url_for('incidents.index') }}">Helpdesk &amp; Incidents</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('incidents.') else '' }}" href="{{ url_for('incidents.index') }}">Helpdesk &amp; Incidents</a>
       {% endif %}
       {% if enabled_modules.get('service_requests', False) %}
-      <a class="app-nav-link" href="{{ url_for('service_requests.index') }}">Service Requests</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('service_requests.') else '' }}" href="{{ url_for('service_requests.index') }}">Service Requests</a>
       {% endif %}
       {% if enabled_modules.get('problems', False) %}
-      <a class="app-nav-link" href="{{ url_for('problems.index') }}">Problem Management</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('problems.') else '' }}" href="{{ url_for('problems.index') }}">Problem Management</a>
       {% endif %}
       {% if enabled_modules.get('engineering_tasks', False) %}
-      <a class="app-nav-link" href="{{ url_for('engineering_tasks.index') }}">Engineering Tasks</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('engineering_tasks.') else '' }}" href="{{ url_for('engineering_tasks.index') }}">Engineering Tasks</a>
       {% endif %}
       {% if enabled_modules.get('service_inventory', False) %}
-      <a class="app-nav-link" href="{{ url_for('service_inventory.index') }}">Service Inventory</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('service_inventory.') else '' }}" href="{{ url_for('service_inventory.index') }}">Service Inventory</a>
       {% endif %}
       {% if enabled_modules.get('projects', False) %}
-      <a class="app-nav-link" href="{{ url_for('projects.index') }}">Project Management</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('projects.') else '' }}" href="{{ url_for('projects.index') }}">Project Management</a>
       {% endif %}
       {% if enabled_modules.get('assets', False) %}
-      <a class="app-nav-link" href="{{ url_for('assets.index') }}">Assets &amp; Maintenance</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('assets.') else '' }}" href="{{ url_for('assets.index') }}">Assets &amp; Maintenance</a>
       {% endif %}
       {% if enabled_modules.get('operations', False) %}
-      <a class="app-nav-link" href="{{ url_for('operations.index') }}">Technical Operations</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('operations.') else '' }}" href="{{ url_for('operations.index') }}">Technical Operations</a>
       {% endif %}
       {% if enabled_modules.get('training', False) %}
-      <a class="app-nav-link" href="{{ url_for('training.index') }}">IT Training</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('training.') else '' }}" href="{{ url_for('training.index') }}">IT Training</a>
       {% endif %}
       {% if enabled_modules.get('vendors', False) %}
-      <a class="app-nav-link" href="{{ url_for('vendors.index') }}">Vendor Directory</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('vendors.') else '' }}" href="{{ url_for('vendors.index') }}">Vendor Directory</a>
       {% endif %}
       {% if enabled_modules.get('reports', False) %}
-      <a class="app-nav-link" href="{{ url_for('reports.index') }}">Reporting</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('reports.') else '' }}" href="{{ url_for('reports.index') }}">Reporting</a>
       {% endif %}
       {% if enabled_modules.get('documents', False) %}
-      <a class="app-nav-link" href="{{ url_for('documents.index') }}">Documents</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('documents.') else '' }}" href="{{ url_for('documents.index') }}">Documents</a>
       {% endif %}
       {% if enabled_modules.get('changes', False) %}
-      <a class="app-nav-link" href="{{ url_for('changes.index') }}">Change Management</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('changes.') else '' }}" href="{{ url_for('changes.index') }}">Change Management</a>
       {% endif %}
       {% if enabled_modules.get('releases', False) %}
-      <a class="app-nav-link" href="{{ url_for('releases.index') }}">Software Releases</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('releases.') else '' }}" href="{{ url_for('releases.index') }}">Software Releases</a>
       {% endif %}
       {% if enabled_modules.get('sqa', False) %}
-      <a class="app-nav-link" href="{{ url_for('sqa.index') }}">SQA Management</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('sqa.') else '' }}" href="{{ url_for('sqa.index') }}">SQA Management</a>
       {% endif %}
       <div class="nav-section-label mt-4">ADMINISTRATION</div>
-      {% if can_manage_directory %}<a class="app-nav-link" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>{% endif %}
-      {% if can_manage_role_permissions %}<a class="app-nav-link" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>{% endif %}
-      {% if can_manage_system_settings %}<a class="app-nav-link" href="{{ url_for('system_settings.index') }}">System Settings</a>{% endif %}
-      {% if can_manage_backups or can_restore_backups %}<a class="app-nav-link" href="{{ url_for('backups.index') }}">Backup &amp; Recovery</a>{% endif %}
+      {% if can_manage_directory %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('directory_admin.') else '' }}" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>{% endif %}
+      {% if can_manage_role_permissions %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('role_permissions.') else '' }}" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>{% endif %}
+      {% if can_manage_system_settings %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('system_settings.') else '' }}" href="{{ url_for('system_settings.index') }}">System Settings</a>{% endif %}
+      {% if can_manage_backups or can_restore_backups %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('backups.') else '' }}" href="{{ url_for('backups.index') }}">Backup &amp; Recovery</a>{% endif %}
     </aside>
     <main id="main-content" class="app-main" tabindex="-1">
       {% with messages = get_flashed_messages(with_categories=true) %}
