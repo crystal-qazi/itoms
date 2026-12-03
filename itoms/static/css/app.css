@@ -28,4 +28,12 @@
   html.no-js .mobile-nav-toggle{display:none}
   html.no-js .app-body{flex-direction:column}
   html.no-js .app-sidebar{display:block;width:100%;flex:0 0 100%;padding:16px 14px;border-right:0;border-bottom:1px solid var(--line)}
+  /* Phase C browser acceptance (390x844, WCAG 1.4.10): the header search form
+     introduced in Phase C pushes .header-actions to ~402px of min-content,
+     overflowing a 390px viewport by ~12px. Let the header wrap and allow the
+     search input to shrink below its intrinsic width. */
+  .app-header{height:auto;flex-wrap:wrap;align-content:center;gap:8px;padding:10px 14px}
+  .header-actions{flex-wrap:wrap;gap:8px;min-width:0}
+  .header-actions form[role=search]{flex:1 1 180px;min-width:0}
+  #header-global-search{min-width:0;flex:1 1 auto}
 }
