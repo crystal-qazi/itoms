@@ -80,9 +80,9 @@ The initial administrator bootstrap creates a DEPARTMENT-scoped role (`bootstrap
 ## Implementation progress — 2026-12-03
 
 - Branch: `feature/phase-c-dashboards-search`.
-- Latest implementation commit: `1a4470512046cd2e98acc299c7abf0b77a4b32a5`.
+- Latest implementation commit: `412b248873ed986e7efb0e1261026bd52f70c813` (adds System Settings disabled-module filtering).
 - Implemented staff/manager/department-admin dashboard selection and metrics. Manager Service Request metrics are gated by `service_request.read` independently of `incident.read`.
 - Implemented header search form, `/search?q=` route, result template and metadata search across all seven roadmap record types. Existing module read services perform record-level authorization; query matching uses escaped `LIKE` wildcards and is limited to identifiers/titles, permitted employee identity fields and downloadable document filenames.
-- Python CI: 350 passed, 97 skipped; compile and dependency/security gates passed.
+- Python CI on `1a4470512046cd2e98acc299c7abf0b77a4b32a5`: 350 passed, 97 skipped; compile and dependency/security gates passed. Follow-up CI on `412b248873ed986e7efb0e1261026bd52f70c813` is pending.
 - MySQL 8.4 CI: all migrations applied twice idempotently; 97 integration tests passed. CI run: [47096026849](https://github.com/crystal-qazi/itoms/actions/runs/47096026849).
 - Still open: Phase C-specific MySQL authorization/search integration tests, role-based live browser acceptance, search coverage/performance validation against larger datasets, and final accessibility/responsive review. Phase B browser/PWA acceptance remains separate.
