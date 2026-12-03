@@ -9,3 +9,7 @@ Escalation policies are configurable by priority, SLA type (FIRST_RESPONSE or RE
 The `flask --app itoms incidents-process-sla-escalations` command evaluates due tickets. Unique ticket/type/level escalation records make repeated runs idempotent. Notifications are created for the active assigned employee and active team managers, when present, and are written to the in-app notification outbox. Run this command from a trusted scheduled worker; no scheduler is installed by the application.
 
 Business calendars, holidays, pause conditions, business-hour clocks and external email/push escalation are not implemented. The current SLA clock is elapsed 24x7 time.
+
+## Current configuration boundary
+
+The post-deadline escalation policy editor at `/admin/sla/escalations` does not author first-response or resolution target minutes. The `incident_sla_policies` table currently has no seeded defaults and no target-policy administration page, so new incident deadlines remain unconfigured until the SLA target administration work in Product Remediation Roadmap Phase D is delivered and verified. Administrators must not assume that configuring escalation thresholds also configures the underlying SLA targets. Do not edit production tables manually as a substitute for the missing admin workflow.
