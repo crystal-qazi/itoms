@@ -38,7 +38,7 @@ def test_manifest_exposes_installable_application_metadata():
     for icon in manifest["icons"]:
         icon_response = app.test_client().get(icon["src"])
         assert icon_response.status_code == 200
-        assert icon_response.mimetype == "image/svg+xml"
+        assert icon_response.mimetype == "image/png"
 
 
 def test_root_service_worker_is_scoped_and_not_cached():
