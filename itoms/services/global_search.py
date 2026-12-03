@@ -35,7 +35,8 @@ def search_all(*, actor_employee_id: int, query: str, per_type_limit: int = 8) -
         results[group].append({"kind":kind,"title":str(title),"subtitle":str(subtitle),
                                "endpoint":endpoint,"params":params})
 
-    for row in list_requests(actor_employee_id=actor_employee_id, limit=200):
+    for row in list_requests(actor_employee_id=actor_employee_id, search=term,
+                            search_metadata_only=True, limit=200):
         if _matches(term, row.get("request_number"), row.get("title")):
             add("service_requests","Service request",row["title"],row["request_number"],
                 "service_requests.detail",request_id=row["request_id"])
@@ -56,7 +57,7 @@ def search_all(*, actor_employee_id: int, query: str, per_type_limit: int = 8) -
             add("problems","Problem",row["title"],row["problem_key"],
                 "problems.detail",problem_id=row["problem_id"])
     for row in list_documents(employee_id=actor_employee_id):
-        if _matches(term,row.get("original_filename")):
+        if row.get("can_download") and _matches(term,row.get("original_filename")):
             add("documents","Document",row["original_filename"],
                 row.get("folder_name") or "Document library","documents.download",
                 file_id=row["file_id"])

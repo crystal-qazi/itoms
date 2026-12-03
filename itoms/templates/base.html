@@ -25,7 +25,7 @@
       </button>
     </div>
     <div class="header-actions">
-      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('global_search.index') }}" aria-label="Global search">Search</a>
+      <form class="d-flex align-items-center gap-1" method="get" action="{{ url_for('global_search.index') }}" role="search"><label class="visually-hidden" for="header-global-search">Search ITOMS</label><input class="form-control form-control-sm" id="header-global-search" type="search" name="q" maxlength="80" minlength="2" placeholder="Search ITOMS" aria-label="Search ITOMS"><button class="btn btn-sm btn-outline-secondary" type="submit">Search</button></form>
       <button class="btn btn-sm btn-outline-secondary" id="theme-toggle" type="button" aria-label="Toggle theme">Toggle theme</button>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">

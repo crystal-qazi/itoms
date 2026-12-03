@@ -622,7 +622,7 @@ def create_request(
 
 def list_requests(
     *, actor_employee_id: int, status: str | None = None, priority: str | None = None,
-    search: str | None = None, category_id: int | None = None,
+    search: str | None = None, search_metadata_only: bool = False, category_id: int | None = None,
     created_from: str | date | None = None, created_to: str | date | None = None,
     visible_offset: int = 0, limit: int = 100,
 ) -> list[dict]:
@@ -657,7 +657,8 @@ def list_requests(
     if start_date and end_date and start_date > end_date:
         raise ServiceRequestError("Start date must not be later than end date.")
 
-    search_pattern = f"%{search_text}%" if search_text else None
+    escaped_search = search_text.replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    search_pattern = f"%{escaped_search}%" if search_text else None
     conn = get_connection()
     cur = conn.cursor(dictionary=True)
     visible: list[dict] = []
@@ -689,15 +690,16 @@ def list_requests(
                      AND (%s IS NULL OR r.category_id=%s)
                      AND (%s IS NULL OR r.created_at >= %s)
                      AND (%s IS NULL OR r.created_at < DATE_ADD(%s, INTERVAL 1 DAY))
-                     AND (%s IS NULL OR r.request_number LIKE %s
-                          OR r.title LIKE %s OR r.description LIKE %s)
+                     AND (%s IS NULL OR r.request_number LIKE %s ESCAPE '!'
+                          OR r.title LIKE %s ESCAPE '!'
+                          OR (%s=FALSE AND r.description LIKE %s ESCAPE '!'))
                    ORDER BY r.created_at DESC,r.request_id DESC
                    LIMIT 200 OFFSET %s""",
                 (
                     status, status, priority, priority,
                     category_id, category_id,
                     start_date, start_date, end_date, end_date,
-                    search_pattern, search_pattern, search_pattern, search_pattern,
+                    search_pattern, search_pattern, search_pattern, bool(search_metadata_only), search_pattern,
                     offset,
                 ),
             )
