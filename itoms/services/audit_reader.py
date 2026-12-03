@@ -43,8 +43,9 @@ def _parse_date(value: str | None, label: str) -> date | None:
 
 
 def list_audit_events(
-    *, actor_employee_id: int, event_key: str = "", target_type: str = "",
-    outcome: str = "", date_from: str = "", date_to: str = "", limit: int = 200,
+    *, actor_employee_id: int, event_key: str = "", actor: str = "",
+    target_type: str = "", target_id: str = "", outcome: str = "",
+    date_from: str = "", date_to: str = "", limit: int = 200,
 ) -> list[dict]:
     """List events attributed to employees in the caller's own department."""
     if not has_permission(actor_employee_id, "audit.read"):
@@ -80,9 +81,16 @@ def list_audit_events(
         if event_key.strip():
             clauses.append("e.event_key LIKE %s")
             params.append("%" + event_key.strip()[:160] + "%")
+        if actor.strip():
+            actor_term = "%" + actor.strip()[:200] + "%"
+            clauses.append("(actor.full_name LIKE %s OR actor.employee_code LIKE %s OR CAST(actor.employee_id AS CHAR)=%s)")
+            params.extend([actor_term, actor_term, actor.strip()[:20]])
         if target_type.strip():
             clauses.append("e.target_type LIKE %s")
             params.append("%" + target_type.strip()[:120] + "%")
+        if target_id.strip():
+            clauses.append("e.target_id LIKE %s")
+            params.append("%" + target_id.strip()[:255] + "%")
         if outcome:
             clauses.append("e.outcome=%s")
             params.append(outcome)
