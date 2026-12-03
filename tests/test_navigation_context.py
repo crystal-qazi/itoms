@@ -6,7 +6,7 @@ access with 403, and the navigation must not tease links that would fail.
 """
 import pytest
 
-from flask import g, render_template
+from flask import g, render_template, request
 
 from itoms import create_app
 
@@ -103,6 +103,20 @@ def test_admin_navigation_fails_closed_on_authorization_error(monkeypatch):
     body = _render_base(app, monkeypatch, permissions=set(), fail_permission=True)
     for link in ADMIN_LINK_TEXTS:
         assert link not in body
+
+
+
+def test_active_navigation_follows_current_endpoint():
+    app = create_app(TestConfig)
+    report_rule = next(
+        rule for rule in app.url_map.iter_rules()
+        if rule.endpoint == "reports.index"
+    )
+    with app.test_request_context("/reports/"):
+        request.url_rule = report_rule
+        g.employee_id = 10
+        body = render_template("base.html", csrf_token_value="token")
+    assert 'class="app-nav-link active" href="/reports/"' in body
 
 
 def test_csp_allows_vendored_bootstrap_data_images():
