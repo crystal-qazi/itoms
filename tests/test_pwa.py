@@ -92,5 +92,6 @@ def test_mobile_navigation_uses_bootstrap_focus_and_accessible_state_hooks():
     assert ".mobile-nav-toggle{display:none}" in stylesheet
     assert ".mobile-nav-toggle{display:inline-flex}" in stylesheet
     assert "html.no-js .mobile-nav-toggle{display:none}" in stylesheet
+    assert "html.no-js .app-body{flex-direction:column}" in stylesheet
     assert "html.no-js .app-sidebar{display:block" in stylesheet
     assert "background:var(--surface)" in stylesheet
