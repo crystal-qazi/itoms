@@ -40,7 +40,7 @@ Priorities: **P1** blocks real deployment or breaks a product promise · **P2** 
 
 ## Phase B — Mobile / PWA usability (P1)
 
-**Implementation status — 2026-12-03:** implemented on `feature/itoms-foundation`; automated CI passed (run [47075416305](https://github.com/crystal-qazi/itoms/actions/runs/47075416305)): 336 Python tests passed (97 skipped), 97 MySQL integration tests passed, all 51 migrations applied twice idempotently, compileall and security/dependency gates passed. No schema migration was required. Manual Chrome/mobile/PWA acceptance remains pending; see `docs/qa/PHASE_B_MOBILE_PWA_2026-12-03.md`.
+**Implementation status — 2026-12-03:** implemented on `feature/itoms-foundation`; automated CI passed (run [47075966252](https://github.com/crystal-qazi/itoms/actions/runs/47075966252)): 337 Python tests passed (97 skipped), 97 MySQL integration tests passed, all 51 migrations applied twice idempotently, compileall and security/dependency gates passed. No schema migration was required. Manual Chrome/mobile/PWA acceptance remains pending; see `docs/qa/PHASE_B_MOBILE_PWA_2026-12-03.md`.
 
 
 5. **Off-canvas navigation.**
