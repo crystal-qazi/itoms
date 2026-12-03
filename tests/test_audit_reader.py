@@ -95,10 +95,10 @@ def test_audit_csv_neutralizes_spreadsheet_formulas():
         "audit_id": 1, "actor_employee_id": 2, "actor_employee_code": "IT-2",
         "actor_name": "=HYPERLINK('x')", "event_key": "@SUM(1,1)",
         "target_type": "employee", "target_id": "+cmd", "outcome": "SUCCESS",
-        "request_id": "\\t=cmd", "occurred_at": "2026-12-03 09:00:00",
+        "request_id": "\t=cmd", "occurred_at": "2026-12-03 09:00:00",
         "details": {"value": "@SUM(1,1)"},
     }])
     assert "'=HYPERLINK" in csv_text
     assert "'+cmd" in csv_text
     assert "'@SUM" in csv_text
-    assert "'\\t=cmd" in csv_text
+    assert "'\t=cmd" in csv_text
