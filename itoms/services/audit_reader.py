@@ -25,7 +25,7 @@ def _redact(value):
     """Mask sensitive detail fields before they reach an administrator's browser."""
     if isinstance(value, dict):
         return {
-            key: ("[REDACTED]" if str(key).lower() in _SENSITIVE_KEYS else _redact(item))
+            key: ("[REDACTED]" if any(secret in str(key).lower() for secret in _SENSITIVE_KEYS) else _redact(item))
             for key, item in value.items()
         }
     if isinstance(value, list):
@@ -47,6 +47,8 @@ def list_audit_events(
     outcome: str = "", date_from: str = "", date_to: str = "", limit: int = 200,
 ) -> list[dict]:
     """List events attributed to employees in the caller's own department."""
+    if not has_permission(actor_employee_id, "audit.read"):
+        raise AuditAccessError("Not authorized to read audit events.")
     start = _parse_date(date_from, "Start date")
     end = _parse_date(date_to, "End date")
     if start and end and start > end:
