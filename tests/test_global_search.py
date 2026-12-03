@@ -47,3 +47,20 @@ def test_search_only_returns_downloadable_document_links():
     ]), _empty_modules()[5]:
         result=search_all(actor_employee_id=1,query="pdf")
     assert [item["title"] for item in result["results"]["documents"]] == ["policy.pdf"]
+
+
+
+def test_disabled_modules_are_not_searched():
+    with (
+        patch("itoms.services.global_search.list_requests") as requests,
+        patch("itoms.services.global_search.list_incidents") as incidents,
+        patch("itoms.services.global_search.list_changes") as changes,
+        patch("itoms.services.global_search.list_releases") as releases,
+        patch("itoms.services.global_search.list_problems") as problems,
+        patch("itoms.services.global_search.list_documents") as documents,
+        patch("itoms.services.global_search.has_permission",return_value=False),
+    ):
+        result=search_all(actor_employee_id=1,query="printer",enabled_modules=set())
+    assert result["total"] == 0
+    for service in (requests,incidents,changes,releases,problems,documents):
+        service.assert_not_called()

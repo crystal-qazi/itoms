@@ -14,7 +14,9 @@ def index():
         return render_template("search/index.html", query="", results={}, total=0,
                                has_more_possible=False, error=None)
     try:
-        data = search_all(actor_employee_id=g.employee_id, query=query)
+        from itoms.services.system_settings import list_enabled_module_keys
+        data = search_all(actor_employee_id=g.employee_id, query=query,
+                          enabled_modules=set(list_enabled_module_keys()))
     except GlobalSearchError as exc:
         return render_template("search/index.html", query=query[:80], results={},
                                total=0, has_more_possible=False, error=str(exc)), 400
