@@ -47,7 +47,7 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 5. Search returns results only from modules the actor can read and only records within their authorized scope.
 6. Search handles empty, whitespace, overlong, wildcard-heavy, Unicode and no-result queries safely.
 7. Result limits apply independently per module; total output remains bounded.
-8. Every result link opens the corresponding existing detail page and is independently authorized there.
+8. Results with existing detail routes open those authorized detail pages; releases and employee directory results currently link to their existing scoped register/list pages because dedicated detail routes do not exist. All linked module routes remain independently authorized.
 9. Unit and MySQL 8.4 integration tests cover positive, negative, cross-department, cross-team and permission-revocation cases.
 10. CI, migration idempotency, security scans and compile checks pass; docs and project memory are synchronized.
 
