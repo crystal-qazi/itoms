@@ -146,9 +146,10 @@ def build_audit_csv(events: list[dict]) -> str:
             event.get("outcome"), event.get("request_id"),
             json.dumps(event.get("details") or {}, ensure_ascii=False, sort_keys=True),
         ]
-        writer.writerow([
-            "'" + str(value) if isinstance(value, str) and value.startswith(("=", "+", "-", "@"))
-            else value
-            for value in values
-        ])
+        safe_values = []
+        for value in values:
+            if isinstance(value, str) and value.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+                value = "'" + value
+            safe_values.append(value)
+        writer.writerow(safe_values)
     return output.getvalue()
