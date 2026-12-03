@@ -2,8 +2,8 @@
 
 **Date:** 2026-12-03  
 **Branch:** `feature/itoms-foundation`  
-**Implementation/test commit:** `05900a1b73896d68917c005440793f93f9e32eae`  
-**CI:** [47075416305](https://github.com/crystal-qazi/itoms/actions/runs/47075416305) — both required jobs passed.
+**Final test commit:** `38c52d3fa1487c62b298485a5926c332cf8ffae9`  
+**CI:** [47075966252](https://github.com/crystal-qazi/itoms/actions/runs/47075966252) — both required jobs passed.
 
 ## Scope
 
@@ -40,14 +40,14 @@ Phase B of `docs/PRODUCT_REMEDIATION_ROADMAP.md`: mobile off-canvas navigation a
 
 GitHub Actions run [47075416305](https://github.com/crystal-qazi/itoms/actions/runs/47075416305) passed both required jobs on commit `05900a1b73896d68917c005440793f93f9e32eae`:
 
-- Python quality: **336 passed, 97 skipped**.
+- Python quality: **337 passed, 97 skipped**.
 - MySQL 8.4 integration: **97 passed**.
 - All **51 migrations** applied and the second run was idempotent.
 - Python compilation passed.
 - `pip-audit`: no known vulnerabilities.
 - Bandit high-severity/high-confidence gate passed.
 
-Regression tests cover manifest fields and icon delivery, root worker scope/headers, network-first navigation and static-only cache boundaries, offline fallback content, off-canvas markup, focus/expanded-state hooks, responsive CSS and no-JavaScript fallback.
+Regression tests cover manifest fields and icon delivery, all precached asset availability, root worker scope/headers, network-first navigation and static-only cache boundaries, offline fallback content, off-canvas markup, focus/expanded-state hooks, responsive CSS and no-JavaScript fallback.
 
 ## Manual acceptance still required
 
