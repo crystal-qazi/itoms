@@ -199,10 +199,16 @@ def workflow_transition_active(transition_id: int):
 @login_required
 def notification_rule_create():
     def operation():
+        module_key = request.form.get("module_key", "")
+        if module_key != "service_requests":
+            raise SystemSettingsError(
+                "Configurable notification rules are currently available only for Service Requests. "
+                "Other modules use their existing fixed notification routing."
+            )
         create_notification_rule(
             actor_employee_id=g.employee_id,
             rule_key=request.form.get("rule_key", ""),
-            module_key=request.form.get("module_key", ""),
+            module_key=module_key,
             event_key=request.form.get("event_key", ""),
             recipient_type=request.form.get("recipient_type", ""),
             recipient_reference=request.form.get("recipient_reference", "").strip() or None,
