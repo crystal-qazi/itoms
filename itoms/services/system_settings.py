@@ -482,11 +482,8 @@ def create_notification_rule(*, actor_employee_id: int, rule_key: str, module_ke
                              recipient_reference: str | None, channel: str) -> int:
     key = _identifier(rule_key, "Rule key", 100)
     module = _identifier(module_key, "Module key")
-    if module != "service_requests":
-        raise SystemSettingsError(
-            "Configurable notification rules are currently supported only for Service Requests. "
-            "Other modules use their existing fixed notification routing."
-        )
+    if module not in MODULE_KEYS:
+        raise SystemSettingsError("Select a registered ITOMS module.")
     event = _identifier(event_key, "Event key", 120)
     recipient = _text(recipient_type, "Recipient type", 20).upper()
     channel = _text(channel, "Channel", 20).upper()
@@ -651,7 +648,7 @@ def get_notification_rules(*, module_key: str, event_key: str) -> list[dict[str,
     """Return enabled routing rules for module integrations to consume."""
     module = _identifier(module_key, "Module key")
     event = _identifier(event_key, "Event key", 120)
-    if module != "service_requests":
+    if module not in MODULE_KEYS:
         return []
     conn, cur = _transaction()
     try:
