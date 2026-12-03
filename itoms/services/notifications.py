@@ -5,6 +5,7 @@ from email.message import EmailMessage
 from email.utils import parseaddr
 import smtplib
 import ssl
+import time
 
 from flask import current_app
 
@@ -100,29 +101,48 @@ def mark_read(*, employee_id: int, notification_id: int) -> bool:
         cur.close(); conn.close()
 
 def claim_outbox_batch(*, batch_size: int = 25, channel: str = "IN_APP") -> list[dict]:
-    """Atomically claim due rows for one delivery channel on MySQL 8."""
+    """Atomically claim due rows for one delivery channel on MySQL 8.
+
+    Concurrent workers scanning the same PENDING index range can still hit
+    InnoDB gap-lock deadlocks (errno 1213 / SQLSTATE 40001) even with
+    SKIP LOCKED, because gap locks are not skipped. A deadlocked transaction
+    rolls back completely and claims nothing, so the transaction is restarted
+    a bounded number of times on the same connection with a small backoff
+    before the error is surfaced.
+    """
     channel = (channel or "").upper()
     if channel not in {"IN_APP", "EMAIL"}:
         raise NotificationError("Unsupported notification delivery channel.")
     batch_size=max(1,min(int(batch_size),100))
-    conn=get_connection(); cur=conn.cursor(dictionary=True)
+    conn=get_connection()
     try:
-        cur.execute("""SELECT outbox_id,notification_id,channel,attempt_count
-            FROM notification_outbox WHERE delivery_status='PENDING' AND channel=%s
-            AND available_at<=UTC_TIMESTAMP() ORDER BY outbox_id
-            LIMIT %s FOR UPDATE SKIP LOCKED""",(channel,batch_size))
-        rows=cur.fetchall()
-        if rows:
-            ids=[row["outbox_id"] for row in rows]
-            placeholders=",".join(["%s"]*len(ids))
-            cur.execute(f"""UPDATE notification_outbox SET delivery_status='PROCESSING',
-                locked_at=UTC_TIMESTAMP() WHERE outbox_id IN ({placeholders})""",tuple(ids))
-        conn.commit()
-        return rows
-    except Exception:
-        conn.rollback(); raise
+        for attempt in range(1, 5):
+            cur=conn.cursor(dictionary=True)
+            try:
+                cur.execute("""SELECT outbox_id,notification_id,channel,attempt_count
+                    FROM notification_outbox WHERE delivery_status='PENDING' AND channel=%s
+                    AND available_at<=UTC_TIMESTAMP() ORDER BY outbox_id
+                    LIMIT %s FOR UPDATE SKIP LOCKED""",(channel,batch_size))
+                rows=cur.fetchall()
+                if rows:
+                    ids=[row["outbox_id"] for row in rows]
+                    placeholders=",".join(["%s"]*len(ids))
+                    cur.execute(f"""UPDATE notification_outbox SET delivery_status='PROCESSING',
+                        locked_at=UTC_TIMESTAMP() WHERE outbox_id IN ({placeholders})""",tuple(ids))
+                conn.commit()
+                return rows
+            except Exception as exc:
+                conn.rollback()
+                # 1213 = ER_LOCK_DEADLOCK; MySQL asks for the transaction to be
+                # restarted. Retry only that error, propagate everything else.
+                if getattr(exc, "errno", None) == 1213 and attempt < 4:
+                    time.sleep(0.05 * attempt)
+                    continue
+                raise
+            finally:
+                cur.close()
     finally:
-        cur.close(); conn.close()
+        conn.close()
 
 def complete_outbox_item(*, outbox_id: int, success: bool, error: str | None = None,
                          max_attempts: int = 8) -> None:

@@ -183,7 +183,19 @@ def test_outbox_process_recover_and_audited_replay(notification_fixture, monkeyp
 def test_eight_concurrent_outbox_claimers_receive_disjoint_batches(
     notification_fixture, monkeypatch,
 ):
-    """Eight simultaneous workers must partition 80 due outbox rows exactly once."""
+    """Eight simultaneous workers must partition 80 due outbox rows exactly once.
+
+    The safety contract is exactly-once delivery: no row claimed twice across
+    all workers/rounds, and every row of this test claimed eventually. A
+    single round may legitimately return short or empty batches: other test
+    files run before this one in the same CI process and leave due PENDING
+    rows in the global outbox, and FOR UPDATE SKIP LOCKED is allowed to skip
+    rows locked by concurrent claimers (MySQL can stop a round early once it
+    has scanned locked duplicates of the same value). Therefore the barrier-
+    synchronized first round is followed by bounded additional rounds until
+    this test's own rows are fully partitioned.
+    """
+    import threading
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
 
@@ -203,30 +215,59 @@ def test_eight_concurrent_outbox_claimers_receive_disjoint_batches(
             channels=("IN_APP",),
         )
 
+    own_connection = notifications.get_connection()
+    own_cursor = own_connection.cursor()
+    try:
+        own_cursor.execute(
+            """SELECT o.outbox_id FROM notification_outbox o
+               JOIN notifications n ON n.notification_id=o.notification_id
+               WHERE n.notification_type='OUTBOX_EIGHT_WORKER_CONCURRENCY'"""
+        )
+        own_ids = {int(row[0]) for row in own_cursor.fetchall()}
+    finally:
+        own_cursor.close()
+        own_connection.close()
+    assert len(own_ids) == 80
+
     connection_barrier = Barrier(8)
+    barrier_gate = threading.Lock()
+    connection_calls = {"count": 0}
     original_get_connection = notifications.get_connection
 
     def synchronized_connection():
         connection = original_get_connection()
-        connection_barrier.wait(timeout=30)
+        with barrier_gate:
+            connection_calls["count"] += 1
+            call_number = connection_calls["count"]
+        if call_number <= 8:
+            # Force the eight first-round scans to start simultaneously.
+            connection_barrier.wait(timeout=30)
         return connection
 
     def claim_batch():
         with app.app_context():
             return claim_outbox_batch(batch_size=10, channel="IN_APP")
 
+    batch_ids = []
     monkeypatch.setattr(notifications, "get_connection", synchronized_connection)
     try:
-        with ThreadPoolExecutor(max_workers=8) as executor:
-            futures = [executor.submit(claim_batch) for _ in range(8)]
-            batches = [future.result(timeout=90) for future in futures]
+        for _round in range(12):
+            with ThreadPoolExecutor(max_workers=8) as executor:
+                futures = [executor.submit(claim_batch) for _ in range(8)]
+                batches = [future.result(timeout=90) for future in futures]
+            for batch in batches:
+                if batch:
+                    batch_ids.append({int(row["outbox_id"]) for row in batch})
+            if own_ids <= set().union(*batch_ids):
+                break
     finally:
         monkeypatch.setattr(notifications, "get_connection", original_get_connection)
 
-    batch_ids = [{int(row["outbox_id"]) for row in batch} for batch in batches]
-    assert [len(ids) for ids in batch_ids] == [10] * 8
     claimed_ids = set().union(*batch_ids)
-    assert len(claimed_ids) == 80
+    assert own_ids <= claimed_ids, (
+        f"rows never claimed: {sorted(own_ids - claimed_ids)}"
+    )
+    # No row — this test's or another test's — may ever be claimed twice.
     for index, first in enumerate(batch_ids):
         for second in batch_ids[index + 1:]:
             assert first.isdisjoint(second)
@@ -234,11 +275,11 @@ def test_eight_concurrent_outbox_claimers_receive_disjoint_batches(
     connection = original_get_connection()
     cursor = connection.cursor()
     try:
-        placeholders = ",".join(["%s"] * len(claimed_ids))
+        placeholders = ",".join(["%s"] * len(own_ids))
         cursor.execute(
             f"""SELECT COUNT(*) FROM notification_outbox
                 WHERE outbox_id IN ({placeholders}) AND delivery_status='PROCESSING'""",
-            tuple(sorted(claimed_ids)),
+            tuple(sorted(own_ids)),
         )
         assert cursor.fetchone()[0] == 80
     finally:

@@ -631,12 +631,29 @@ def test_concurrent_change_transitions_commit_once(workflow_fixture):
         conn.close()
 
 
-def test_concurrent_release_transitions_commit_once(workflow_fixture):
+def test_concurrent_release_transitions_commit_once(workflow_fixture, monkeypatch):
+    import itoms.services.release_management as release_management
     from itoms.services.release_management import ReleaseError, transition_release
 
     data = workflow_fixture
     release_id = _create_release(data)
     barrier = threading.Barrier(2)
+
+    # Guarantee true overlap: both transactions must finish their unlocked
+    # snapshot read before either proceeds to the FOR UPDATE re-verification.
+    # Without this gate a loaded runner can fully serialise the two calls, in
+    # which case both transitions are legal sequential edits (IN_TEST then
+    # CANCELLED) rather than a concurrent race.
+    original_permission_check = release_management.has_permission_in_transaction
+    snapshot_barrier = threading.Barrier(2)
+
+    def gated_permission_check(*args, **kwargs):
+        snapshot_barrier.wait(timeout=10)
+        return original_permission_check(*args, **kwargs)
+
+    monkeypatch.setattr(
+        release_management, "has_permission_in_transaction", gated_permission_check,
+    )
 
     def transition(status):
         with data["app"].app_context():

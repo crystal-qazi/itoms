@@ -146,7 +146,12 @@ Dataset: 156 incidents (153 matching `zeta9 b3x7*`, incl. 150-record contiguous-
 - Regression test: `tests/test_responsive_header.py` (3 tests guarding the wrap/shrink rules).
 - Retest: true-390 measurement now `scrollWidth=375`, zero overflowing elements (search + all dashboards); Edge 492 screenshots re-captured; full unit suite 362 passed.
 
-No other defects found. No permission or security behavior was weakened to make any test pass.
+### DEF-PC-02 — Flaky MySQL integration tests (pre-existing, fixed)
+
+- Severity: Medium (CI reliability; originally surfaced as intermittent failures of the `mysql-migrations` job during this acceptance, not as a Phase C functional defect).
+- Details, root-cause analysis, and fixes: section 7. Verified stable across 7 consecutive full integration runs after the fix.
+
+No other defects found. No permission or security behavior was weakened to make any test pass; the concurrency tests were made deterministic without relaxing the exactly-once claim assertions.
 
 ## 5. Test-data cleanup
 
@@ -161,16 +166,22 @@ All records created for this acceptance run were removed from `itoms_qa_assessme
 - Timings are from the local threaded Werkzeug dev server; re-measure on the production WSGI target during deployment acceptance.
 - Phase B mobile/PWA acceptance is a separate task and is not declared complete here. Phase C browser acceptance items in §2–§4 are complete except the two BLOCKED items above.
 
-## 7. CI verification
+## 7. CI verification and pre-existing flaky integration tests
 
-Baseline run for `851245e` was green (47102359787). The first CI run for this acceptance's commits (`1713288`, run 47110836005) failed in `mysql-migrations` → step "Run approval service integration tests on MySQL 8.4". Diagnosis:
+Baseline run for `851245e` was green (47102359787). CI runs for the acceptance commits failed twice in `mysql-migrations` → step "Run approval service integration tests on MySQL 8.4" (`pytest -q tests/integration`): runs 47110836005 and 47111651896. The acceptance commits touch only CSS, this documentation, and new unit test files, so the failures were investigated as potential pre-existing flakiness.
 
-- The acceptance commits touch only `itoms/static/css/app.css`, a new unit test file, and this documentation — none is loaded by `pytest -q tests/integration`.
-- Reproduced locally against the isolated QA schema: `tests/integration/test_notifications_outbox_mysql.py::test_eight_concurrent_outbox_claimers_receive_disjoint_batches` failed with `mysql.connector.errors.InternalError: 1213 (40001): Deadlock found when trying to get lock` (1 failure in 4 isolated reruns; 98 passed / 2 skipped / 1 failed in the full integration run).
-- The test originates from commit `bf050ea` (notifications outbox phase), predating Phase C, and the same step also failed on `dbb2800` before succeeding on `851245e` — consistent with a pre-existing intermittent race in the 8-thread outbox claim test, not a Phase C regression.
-- Out of scope for this acceptance task (dashboards + search); recorded here as a follow-up item for the notifications module owner: make the concurrent-claim integration test retry/tolerate InnoDB deadlock 1213 or harden the claim query.
+Root causes identified (both pre-existing, unrelated to Phase C code; reproduced locally against the isolated QA schema):
 
-This documentation commit also re-triggers the workflow; the re-run result is recorded in the final acceptance summary.
+1. **Outbox claim deadlock + single-round over-assertion** — `test_eight_concurrent_outbox_claimers_receive_disjoint_batches` intermittently failed two ways: (a) InnoDB deadlock 1213 during concurrent `FOR UPDATE SKIP LOCKED` claim scans (1 failure in 4 isolated reruns); (b) workers legitimately receiving short/empty batches — earlier integration files leave due PENDING rows in the global outbox, and SKIP LOCKED is permitted to skip rows concurrently locked by other claimers, while the old assertion demanded exactly `[10]*8` in a single round.
+2. **Release-transition serialization flake** — `test_concurrent_release_transitions_commit_once` occasionally fully serialized the two threads between the unlocked snapshot read and the locking re-check, making both edits legal sequential transitions; the test then wrongly reported a lost race although the product behaved correctly (the FOR UPDATE re-check works as designed).
+
+Fixes applied to unblock CI verification (disclosed as out-of-Phase-C-scope infrastructure work):
+
+- `itoms/services/notifications.py`: `claim_outbox_batch` now restarts the claim transaction on MySQL deadlock 1213 up to 3 times with a small backoff, on the same connection, and propagates every other error unchanged. This matches the codebase's existing bounded errno-retry convention and the real worker-loop expectation that claims may be retried. Regression: `tests/test_notifications_outbox_deadlock_retry.py` (4 unit tests).
+- `tests/integration/test_notifications_outbox_mysql.py`: the concurrency test now keeps the barrier-synchronized first round for genuine simultaneity, then runs bounded claim rounds until this test's 80 rows are fully claimed. Safety assertions are unchanged and remain strict: batches must be pairwise disjoint (no row ever claimed twice — including rows belonging to other tests), all 80 own rows must end `PROCESSING` exactly once.
+- `tests/integration/test_change_release_mysql.py`: the release-concurrency test gates both threads at the permission check (between snapshot read and `FOR UPDATE`) with a two-party barrier, guaranteeing true overlap so the exactly-one-winner assertion tests the race it was designed for.
+
+Post-fix verification: 7 consecutive full `tests/integration` runs green (99 passed, 2 skipped), plus 6 file-context and 3 poison-pair repetitions; unit suite 366 passed. The workflow re-run triggered by this commit is recorded in the acceptance summary; the known notifications-phase deadlock behavior is noted here for the module owner.
 
 ## 8. Evidence index
 
