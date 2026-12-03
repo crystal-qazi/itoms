@@ -14,7 +14,9 @@ audit_bp = Blueprint("audit", __name__, url_prefix="/admin/audit")
 def _filters() -> dict[str, str]:
     return {
         "event_key": request.args.get("event_key", "").strip()[:160],
+        "actor": request.args.get("actor", "").strip()[:200],
         "target_type": request.args.get("target_type", "").strip()[:120],
+        "target_id": request.args.get("target_id", "").strip()[:255],
         "outcome": request.args.get("outcome", "").strip().upper(),
         "date_from": request.args.get("date_from", "").strip(),
         "date_to": request.args.get("date_to", "").strip(),
