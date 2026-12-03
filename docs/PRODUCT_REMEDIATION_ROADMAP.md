@@ -40,12 +40,15 @@ Priorities: **P1** blocks real deployment or breaks a product promise · **P2** 
 
 ## Phase B — Mobile / PWA usability (P1)
 
+**Implementation status — 2026-12-03:** implemented on `feature/itoms-foundation`; automated CI passed (run [47075416305](https://github.com/crystal-qazi/itoms/actions/runs/47075416305)): 336 Python tests passed (97 skipped), 97 MySQL integration tests passed, all 51 migrations applied twice idempotently, compileall and security/dependency gates passed. No schema migration was required. Manual Chrome/mobile/PWA acceptance remains pending; see `docs/qa/PHASE_B_MOBILE_PWA_2026-12-03.md`.
+
+
 5. **Off-canvas navigation.**
-   - Add a hamburger toggle in the header for `max-width:600px`, Bootstrap off-canvas sidebar, focus trap, `aria-expanded`, and backdrop. Keep the existing desktop layout untouched.
+   - **Implemented:** shared desktop/mobile navigation partial; mobile-only hamburger toggle at `max-width:600px`; Bootstrap off-canvas panel with focus trap, Escape/backdrop dismissal, `aria-expanded` synchronization and focus return. A no-JavaScript fallback shows the ordinary sidebar above page content. Desktop layout is retained.
    - Acceptance: all primary sections navigable and operable at 390×844; no horizontal overflow.
 
 6. **PWA substance.**
-   - Real manifest (icons, name, theme_color, standalone), a service worker with cache-first static assets and network-first app shell. No offline writes promised.
+   - **Implemented:** manifest with app identity, standalone display, theme colors and 192/512 PNG icons; root-scoped service worker; cache-first allowlisted static shell assets and network-first navigations with a static offline fallback. Protected pages, API data and operational records are never cached; no offline writes promised. Manual install/offline/Cache Storage verification remains pending.
 
 ## Phase C — Role-aware dashboard + global search (P1)
 
