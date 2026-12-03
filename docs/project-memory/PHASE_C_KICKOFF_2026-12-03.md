@@ -33,8 +33,8 @@ Implementation is underway on `feature/phase-c-dashboards-search`.
 - Search uses existing module read services, record-level authorization, metadata-only matching and escaped SQL `LIKE` wildcards. Document links are returned only where the existing document service permits download.
 - Added unit tests for role precedence, fallback behavior, invalid identities, search validation, result limits and downloadable-document filtering.
 - Latest implementation commit: `1a4470512046cd2e98acc299c7abf0b77a4b32a5`.
-- CI run `47096026849`: Python tests, compile checks and dependency/security gates passed; MySQL 8.4 migration/integration job is still running at the time of this record.
-- Search currently reuses bounded module read services; candidate windows and result coverage still require further validation before Phase C can be called complete.
+- CI run `47096026849` passed: 350 Python tests passed (97 skipped), all migrations applied twice idempotently, 97 MySQL 8.4 integration tests passed, compile checks and dependency/security gates passed.
+- Search reuses existing module read services with escaped, metadata-only SQL matching and per-module result caps; candidate windows and result coverage still require validation against larger datasets before Phase C can be called complete.
 
 No production deployment or operational data changes. Phase B manual browser/PWA acceptance remains a separate open item.
 
