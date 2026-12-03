@@ -126,9 +126,22 @@ def test_notification_rule_requires_a_valid_recipient_reference(monkeypatch):
     )
     with pytest.raises(system_settings.SystemSettingsError, match="positive integer"):
         system_settings.create_notification_rule(
-            actor_employee_id=9, rule_key="team_rule", module_key="projects",
+            actor_employee_id=9, rule_key="team_rule", module_key="service_requests",
             event_key="TASK_CREATED", recipient_type="TEAM",
             recipient_reference="1 OR 1=1", channel="IN_APP",
+        )
+
+
+def test_notification_rules_reject_modules_without_consumers(monkeypatch):
+    monkeypatch.setattr(
+        system_settings, "_transaction",
+        lambda: pytest.fail("database must not be opened for unsupported notification module"),
+    )
+    with pytest.raises(system_settings.SystemSettingsError, match="only for Service Requests"):
+        system_settings.create_notification_rule(
+            actor_employee_id=9, rule_key="project_rule", module_key="projects",
+            event_key="TASK_CREATED", recipient_type="REQUESTER",
+            recipient_reference=None, channel="IN_APP",
         )
 
 
