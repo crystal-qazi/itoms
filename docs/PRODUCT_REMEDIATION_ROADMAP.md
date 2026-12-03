@@ -57,7 +57,7 @@ Priorities: **P1** blocks real deployment or breaks a product promise · **P2** 
 
 7. **Role-specific dashboards.**
    - Manager/lead view: team open-incident count, SLA-breach count, requests-on-hold, assignment load by agent, recent escalations.
-   - Admin view: platform-level counters + audit/notification health.
+   - Admin view: department-scoped operational counters + audit/notification health (the initial administrator bootstrap is department-scoped; platform-wide totals are not authorized by the current scope model).
    - Staff view: current personal overview.
    - All queries reuse existing scope functions; no new permission model.
 
