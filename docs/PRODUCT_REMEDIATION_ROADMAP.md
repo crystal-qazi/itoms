@@ -1,0 +1,88 @@
+# ITOMS Product Remediation Roadmap
+
+**Date:** 2026-12-03
+**Companion document:** `docs/PRODUCT_REALITY_ASSESSMENT.md`
+**Constraint reminder:** preserve the Flask / Jinja2 / Bootstrap / MySQL / parameterized-SQL architecture. No React/Vue/Tailwind/Docker/ORM. No production data touched. Security controls are tightened, never loosened to make workflows pass.
+
+Priorities: **P1** blocks real deployment or breaks a product promise · **P2** significant capability gap · **P3** polish.
+
+---
+
+## Phase A — Make the core honest and observable (P1)
+
+1. **Audit-log viewer + export.**
+   - Add an `audit.read` permission and a `/admin/audit/` page: filterable table (actor, event_key, target_type/id, outcome, time range), detail drawer rendering `details` JSON, CSV export.
+   - Server-side scope: DEPARTMENT/RESOURCE scope for non-admins; full for `audit.read` holders.
+   - Acceptance: every privileged workflow's recorded events are visible and filterable; no raw JSON dumps without formatting.
+
+2. **Real `/health`.**
+   - Probe DB connectivity (`SELECT 1`), document storage root writability, backup root presence, and scanner configuration state (report mode, not live scan). Return 503 on core failure.
+   - Keep it unauthenticated but information-minimal (component states only, no credentials/paths).
+
+3. **Remove misleading configuration surfaces or make them truthful.**
+   - Notification rules: either wire `system_notification_rules` consumption into the other modules' fan-out, or restrict the UI to service requests with an explicit "other modules use fixed routing" note. Recommended: wire incidents + changes + releases + approvals first (highest value), keep the rest behind an "not yet honored" badge.
+   - SLA policies: seed default `incident_sla_policies` rows per priority in a migration (authorized separately) and add an authoring UI (see Phase D).
+
+4. **Fix navigation active state.**
+   - Replace the hardcoded `active` on Overview in `base.html` with endpoint-aware highlighting. Trivial, isolated template change.
+
+## Phase B — Mobile / PWA usability (P1)
+
+5. **Off-canvas navigation.**
+   - Add a hamburger toggle in the header for `max-width:600px`, Bootstrap off-canvas sidebar, focus trap, `aria-expanded`, and backdrop. Keep the existing desktop layout untouched.
+   - Acceptance: all primary sections navigable and operable at 390×844; no horizontal overflow.
+
+6. **PWA substance.**
+   - Real manifest (icons, name, theme_color, standalone), a service worker with cache-first static assets and network-first app shell. No offline writes promised.
+
+## Phase C — Role-aware dashboard + global search (P1)
+
+7. **Role-specific dashboards.**
+   - Manager/lead view: team open-incident count, SLA-breach count, requests-on-hold, assignment load by agent, recent escalations.
+   - Admin view: platform-level counters + audit/notification health.
+   - Staff view: current personal overview.
+   - All queries reuse existing scope functions; no new permission model.
+
+8. **Global search.**
+   - Header search box → `/search?q=`: scope-filtered results across service requests, incidents, changes, releases, problems, documents, employees (number/title match). Parameterized `LIKE` with escaping, per-module permission gating, max results per type.
+
+## Phase D — SLA authoring + operational breadth (P2)
+
+9. **SLA management UI.**
+   - CRUD for `incident_sla_policies` (per priority first-response/resolution minutes) and escalation policies; business-hours calendar support; pause/resume on PENDING; a scheduler entry point (cron/systemd timer documented) so CLI workers run unattended.
+
+10. **Attachments for tickets.**
+    - Reuse the existing managed-documents pipeline (signature validation, scan gating, ACLs) to attach files to incidents/service requests/changes, with an explicit link table. Do not build a parallel upload path.
+
+11. **IT calendar.**
+    - Maintenance windows, release target dates, freeze periods; read-only rollup first, linked to changes/releases.
+
+12. **Knowledge base (KBS) + Software Support module.**
+    - KBS: searchable articles linked to problems/known errors. Software Support (§7.11): scope first — confirm requirements before building.
+
+13. **Module depth pass.**
+    - Engineering: Kanban board view over existing statuses, subtasks, dependencies.
+    - Change: risk-assessment checklist, maintenance window link, PIR field.
+    - Assets: assignment/return history. Training: attendance + assessments.
+    - SQA: evidence upload on test executions.
+    - Documents: recycle bin + retention, in-page preview.
+
+## Phase E — Data portability & integrations (P2)
+
+14. **Data import/export.**
+    - CSV/XLSX export for scope-filtered lists (reuse reporting engine); guarded import for directory entities with dry-run + approval.
+
+15. **API / webhook management.**
+    - Surface the Grafana receiver state, add inbound webhook registry with per-integration HMAC secrets and delivery logs; document an authenticated read API.
+
+## Phase F — Polish (P3)
+
+16. Replace raw internal IDs in user-facing strings (`team=4;employee=8`, `#24`, `change · 10`, `QA Staff Member (#10)`) with human-readable names/numbers.
+17. Release detail pages; standalone approval-request UI; permission-scope badge on list pages; report scheduling/charts.
+18. Test isolation: make unit tests independent of ambient `.env` (explicit fixture env) so `ITOMS_AUTH_BYPASS` leakage cannot break them.
+
+---
+
+## Sequencing rationale
+
+A → B → C first: without audit visibility, working mobile access, and truthful configuration, the platform cannot responsibly go live even though its engines work. D–F build the promised breadth on a core that is already solid. Every item above fits the existing Flask/Jinja/Bootstrap/MySQL architecture; none requires new frameworks or schema rewrites, though SLA defaults, attachments, calendar, and KBS need new migrations (to be authored under explicit authorization).
