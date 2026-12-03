@@ -103,11 +103,11 @@
 </section>
 
 <section class="panel-card mt-4" id="notifications">
-  <div class="panel-heading"><h2>Notification rules</h2><p>Define module events, recipients and delivery channels. Email delivery remains subject to approved SMTP operations.</p></div>
+  <div class="panel-heading"><h2>Notification rules</h2><p>Configurable routing is currently honored by Service Requests only. Incidents, changes, releases and other modules use their existing fixed notification routing; rules for those modules cannot be created here. Email delivery remains subject to approved SMTP operations.</p></div>
   <form method="post" action="{{ url_for('system_settings.notification_rule_create') }}" class="row g-3 mt-1">
     <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">
     <div class="col-12 col-md-2"><label class="form-label" for="rule-key">Rule key</label><input class="form-control" id="rule-key" name="rule_key" maxlength="100" required></div>
-    <div class="col-12 col-md-2"><label class="form-label" for="rule-module">Module</label><select class="form-select" id="rule-module" name="module_key" required>{% for module in modules %}<option value="{{ module.module_key }}">{{ module.module_name }}</option>{% endfor %}</select></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="rule-module">Module</label><select class="form-select" id="rule-module" name="module_key" required><option value="service_requests">Service Requests</option></select></div>
     <div class="col-12 col-md-2"><label class="form-label" for="rule-event">Event key</label><input class="form-control" id="rule-event" name="event_key" maxlength="120" required></div>
     <div class="col-12 col-md-2"><label class="form-label" for="rule-recipient">Recipient</label><select class="form-select" id="rule-recipient" name="recipient_type" required><option>REQUESTER</option><option>ASSIGNEE</option><option>TEAM</option><option>ROLE</option><option>EMPLOYEE</option></select></div>
     <div class="col-12 col-md-2"><label class="form-label" for="rule-reference">Recipient reference</label><input class="form-control" id="rule-reference" name="recipient_reference" maxlength="255" aria-describedby="rule-reference-help"><div id="rule-reference-help" class="form-text">Required for TEAM, ROLE and EMPLOYEE (numeric ID).</div></div>
