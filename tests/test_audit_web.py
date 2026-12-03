@@ -47,9 +47,17 @@ def test_audit_viewer_renders_filtered_event_details(monkeypatch):
     from itoms.web import audit as web
 
     app = _app_with_identity()
-    monkeypatch.setattr(web, "_events", lambda filters: _event())
-    response = app.test_client().get("/admin/audit/?outcome=SUCCESS")
+    seen = {}
+    def capture(filters):
+        seen.update(filters)
+        return _event()
+    monkeypatch.setattr(web, "_events", capture)
+    response = app.test_client().get(
+        "/admin/audit/?outcome=SUCCESS&actor=synthetic&target_id=2"
+    )
     assert response.status_code == 200
+    assert seen["actor"] == "synthetic"
+    assert seen["target_id"] == "2"
     body = response.get_data(as_text=True)
     assert "Audit Events" in body
     assert "Synthetic Admin" in body
