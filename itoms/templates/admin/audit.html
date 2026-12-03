@@ -17,7 +17,7 @@
     <div class="col-6 col-md-1"><label class="form-label" for="audit-from">From</label><input class="form-control" id="audit-from" name="date_from" type="date" value="{{ filters.date_from }}"></div>
     <div class="col-6 col-md-1"><label class="form-label" for="audit-to">To</label><input class="form-control" id="audit-to" name="date_to" type="date" value="{{ filters.date_to }}"></div>
     <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-outline-secondary" href="{{ url_for('audit.index') }}">Clear</a>
-      <a class="btn btn-outline-primary ms-auto" href="{{ url_for('audit.export_csv', **filters) }}">Export CSV</a></div>
+      <a class="btn btn-outline-primary ms-auto" href="{{ url_for('audit.export_csv', event_key=filters.event_key, target_type=filters.target_type, outcome=filters.outcome, date_from=filters.date_from, date_to=filters.date_to) }}">Export CSV</a></div>
   </form>
 </section>
 
