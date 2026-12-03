@@ -165,7 +165,7 @@ def test_notification_rule_service_remains_generic_for_future_consumers(monkeypa
     ) == []
     query, params = connection.fake_cursor.statements[0]
     assert "FROM system_notification_rules" in query
-    assert params == ("projects", "PROJECT_CREATED")
+    assert params == ("projects", "project_created")
 
 
 def test_legacy_unsupported_notification_rule_cannot_be_changed(monkeypatch):
