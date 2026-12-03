@@ -3,7 +3,7 @@
 **Date:** 2026-12-03  
 **Implementation branch:** `feature/phase-c-dashboards-search`  
 **Base:** `b06e50d364a05e7c18ea00e1eef0b25a05022c6c` (`feature/itoms-foundation`)  
-**Status:** Engineering kickoff and implementation contract
+**Status:** In progress — initial implementation committed; CI passes; additional scoped integration and browser acceptance remain open
 
 ## Scope
 
@@ -43,7 +43,7 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 1. Existing staff personal overview remains accurate and regression-tested.
 2. Manager dashboard shows only managed-team data and includes all five roadmap indicators.
 3. Administrator dashboard shows only the actor's authorized department counters and safe department-scoped audit/notification health indicators.
-4. Users with overlapping grants receive the most privileged dashboard only where the corresponding scope is genuinely platform-wide; otherwise display the manager/staff view consistent with their grants.
+4. Administrator view is limited to the actor's authorized department; manager view is limited to teams readable under incident permissions and separately requires Service Request read permission for request metrics.
 5. Search returns results only from modules the actor can read and only records within their authorized scope.
 6. Search handles empty, whitespace, overlong, wildcard-heavy, Unicode and no-result queries safely.
 7. Result limits apply independently per module; total output remains bounded.
@@ -75,3 +75,14 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 ## Implementation note — scope correction
 
 The initial administrator bootstrap creates a DEPARTMENT-scoped role (`bootstrap_first_administrator`), not a platform-global administrator. Accordingly, Phase C administrator dashboard aggregates are department-scoped. No cross-department or platform-wide totals are exposed by this implementation. A true global administrator scope is not present in the current authorization enum and is not being invented in this phase.
+
+
+## Implementation progress — 2026-12-03
+
+- Branch: `feature/phase-c-dashboards-search`.
+- Latest implementation commit: `1a4470512046cd2e98acc299c7abf0b77a4b32a5`.
+- Implemented staff/manager/department-admin dashboard selection and metrics. Manager Service Request metrics are gated by `service_request.read` independently of `incident.read`.
+- Implemented header search form, `/search?q=` route, result template and metadata search across all seven roadmap record types. Existing module read services perform record-level authorization; query matching uses escaped `LIKE` wildcards and is limited to identifiers/titles, permitted employee identity fields and downloadable document filenames.
+- Python CI: 350 passed, 97 skipped; compile and dependency/security gates passed.
+- MySQL 8.4 CI: all migrations applied twice idempotently; 97 integration tests passed. CI run: [47096026849](https://github.com/crystal-qazi/itoms/actions/runs/47096026849).
+- Still open: Phase C-specific MySQL authorization/search integration tests, role-based live browser acceptance, search coverage/performance validation against larger datasets, and final accessibility/responsive review. Phase B browser/PWA acceptance remains separate.
