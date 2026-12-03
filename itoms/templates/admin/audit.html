@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}Audit Events · ITOMS{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">ADMINISTRATION</p><h1>Audit Events</h1>
+    <p class="text-secondary mb-0">Review recorded administrative and security activity for your department.</p></div>
+  <span class="status-pill">Protected audit trail</span>
+</div>
+
+<section class="panel-card mt-4">
+  <div class="panel-heading"><h2>Filter events</h2><p>Results are restricted to events attributed to employees in your department. Up to 200 newest matching events are shown.</p></div>
+  {% if error %}<div class="alert alert-danger mt-3" role="alert">{{ error }}</div>{% endif %}
+  <form method="get" action="{{ url_for('audit.index') }}" class="row g-3 mt-1">
+    <div class="col-12 col-md-4"><label class="form-label" for="audit-event">Event contains</label><input class="form-control" id="audit-event" name="event_key" value="{{ filters.event_key }}" maxlength="160"></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="audit-target">Target type contains</label><input class="form-control" id="audit-target" name="target_type" value="{{ filters.target_type }}" maxlength="120"></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="audit-outcome">Outcome</label><select class="form-select" id="audit-outcome" name="outcome"><option value="">All</option>{% for value in ['SUCCESS','FAILURE','DENIED'] %}<option value="{{ value }}" {% if filters.outcome == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-1"><label class="form-label" for="audit-from">From</label><input class="form-control" id="audit-from" name="date_from" type="date" value="{{ filters.date_from }}"></div>
+    <div class="col-6 col-md-1"><label class="form-label" for="audit-to">To</label><input class="form-control" id="audit-to" name="date_to" type="date" value="{{ filters.date_to }}"></div>
+    <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-outline-secondary" href="{{ url_for('audit.index') }}">Clear</a>
+      <a class="btn btn-outline-primary ms-auto" href="{{ url_for('audit.export_csv', **filters) }}">Export CSV</a></div>
+  </form>
+</section>
+
+<section class="panel-card mt-4">
+  <div class="panel-heading"><h2>Recorded activity</h2><p>{{ events|length }} event(s) in this result set</p></div>
+  <div class="table-responsive mt-3">
+    <table class="table table-hover align-middle">
+      <thead><tr><th scope="col">Time</th><th scope="col">Actor</th><th scope="col">Event</th><th scope="col">Target</th><th scope="col">Outcome</th><th scope="col">Details</th></tr></thead>
+      <tbody>
+      {% for event in events %}
+        <tr>
+          <td class="text-nowrap">{{ event.occurred_at }}</td>
+          <td>{{ event.actor_name }}<div class="small text-secondary">{{ event.actor_employee_code }} · ID {{ event.actor_employee_id }}</div></td>
+          <td><code>{{ event.event_key }}</code></td>
+          <td>{{ event.target_type or '—' }}{% if event.target_id %}<div class="small text-secondary">#{{ event.target_id }}</div>{% endif %}</td>
+          <td><span class="badge {% if event.outcome == 'SUCCESS' %}text-bg-success{% elif event.outcome == 'DENIED' %}text-bg-warning{% else %}text-bg-danger{% endif %}">{{ event.outcome }}</span></td>
+          <td>
+            <details><summary class="audit-details-toggle">View details</summary>
+              <pre class="audit-details mt-2 mb-0">{{ event.details|tojson(indent=2) }}</pre>
+              {% if event.request_id %}<div class="small text-secondary mt-2">Request ID: {{ event.request_id }}</div>{% endif %}
+            </details>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="text-center text-secondary py-4">No audit events match these filters.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="form-text mb-0">System-generated events without an employee actor are not included in this department view. Details are redacted for recognized secret fields.</p>
+</section>
+{% endblock %}
