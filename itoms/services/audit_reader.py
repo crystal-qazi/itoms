@@ -18,6 +18,7 @@ _SENSITIVE_KEYS = {
     "password", "password_hash", "secret", "token", "access_token",
     "refresh_token", "api_key", "authorization", "cookie",
     "recovery_code", "recovery_codes", "totp_secret", "mfa_secret",
+    "private_key", "encryption_key", "signing_key", "credential",
 }
 
 
