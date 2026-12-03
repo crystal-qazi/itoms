@@ -13,7 +13,7 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 
 - Preserve the existing personal Service Request overview for ordinary staff.
 - Manager/team-lead view: team-scoped open-incident count, SLA-breach count, requests on hold, assignment load by agent, and recent escalations.
-- Administrator view: platform-level operational counters plus audit and notification health.
+- Administrator view: department-scoped operational counters plus department-scoped audit and notification queue health. The bootstrap administrator is explicitly department-scoped; platform-wide totals must not be shown without a separately approved global-scope grant.
 - Select the view from effective server-side role/permission grants and organizational scope, never from a client-supplied role or query parameter.
 - Every aggregate must be computed from records the actor is authorized to read. Team and department scoping must reuse the existing authorization model and trusted resource context.
 - Do not imply that a manager can see platform-wide data unless their effective grants permit it.
@@ -22,7 +22,7 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 
 - Add a header search form targeting `/search?q=`.
 - Search service requests, incidents, changes, releases, problems, documents and employees.
-- Search only fields appropriate to each type (record number/title and approved employee identity fields); do not search document contents or descriptions unless separately authorized and explicitly designed.
+- Search only fields appropriate to each type (record number/title, approved employee identity fields and document filenames); do not search document contents, descriptions or comments.
 - Apply per-module read permission and record-level scope before returning each result.
 - Use parameterized SQL, escaped `LIKE` wildcards, bounded query length, bounded results per type and deterministic ordering.
 - Do not disclose the existence, title, identifiers or counts of inaccessible records.
@@ -42,7 +42,7 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 
 1. Existing staff personal overview remains accurate and regression-tested.
 2. Manager dashboard shows only managed-team data and includes all five roadmap indicators.
-3. Administrator dashboard shows platform counters and safe audit/notification health indicators.
+3. Administrator dashboard shows only the actor's authorized department counters and safe department-scoped audit/notification health indicators.
 4. Users with overlapping grants receive the most privileged dashboard only where the corresponding scope is genuinely platform-wide; otherwise display the manager/staff view consistent with their grants.
 5. Search returns results only from modules the actor can read and only records within their authorized scope.
 6. Search handles empty, whitespace, overlong, wildcard-heavy, Unicode and no-result queries safely.
@@ -70,3 +70,8 @@ Implement Phase C from `docs/PRODUCT_REMEDIATION_ROADMAP.md` without changing th
 - No browser caching of search results or dashboard operational data.
 - No production deployment or hospital-host configuration.
 - Phase B manual browser acceptance remains a separate open acceptance item.
+
+
+## Implementation note — scope correction
+
+The initial administrator bootstrap creates a DEPARTMENT-scoped role (`bootstrap_first_administrator`), not a platform-global administrator. Accordingly, Phase C administrator dashboard aggregates are department-scoped. No cross-department or platform-wide totals are exposed by this implementation. A true global administrator scope is not present in the current authorization enum and is not being invented in this phase.
