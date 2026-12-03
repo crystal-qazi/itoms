@@ -1,40 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Overview · ITOMS{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <div><p class="eyebrow">WORKSPACE</p><h1>Overview</h1><p class="text-secondary mb-0">A personal view of your Service Request workload.</p></div>
-  <span class="status-pill"><span></span> Personal overview</span>
-</div>
-<section class="row g-3 mt-2" aria-label="My Service Request summary">
-  {% for item in summary %}
-  <div class="col-12 col-sm-6 col-xl-3">
-    <article class="metric-card h-100">
-      <div class="metric-label">{{ item.label }}</div>
-      <div class="metric-value">{{ item.value }}</div>
-      <div class="metric-note">{{ item.note }}</div>
-    </article>
-  </div>
-  {% endfor %}
+<div class="page-heading"><div><p class="eyebrow">WORKSPACE</p><h1>Overview</h1><p class="text-secondary mb-0">{% if dashboard_type == 'admin' %}Platform operations and delivery health.{% elif dashboard_type == 'manager' %}Operational workload across your authorized teams.{% else %}A personal view of your Service Request workload.{% endif %}</p></div><span class="status-pill"><span></span>{% if dashboard_type == 'admin' %}Administrator overview{% elif dashboard_type == 'manager' %}Team operations{% else %}Personal overview{% endif %}</span></div>
+{% if dashboard_type == 'admin' %}
+<section class="row g-3 mt-2" aria-label="Platform summary">
+{% for label,value in [('Open incidents',metrics.open_incidents),('Active requests',metrics.active_requests),('Active changes',metrics.active_changes),('Active problems',metrics.active_problems)] %}<div class="col-12 col-sm-6 col-xl-3"><article class="metric-card h-100"><div class="metric-label">{{ label }}</div><div class="metric-value">{{ value }}</div><div class="metric-note">Platform-wide total</div></article></div>{% endfor %}
 </section>
-<section class="row g-3 mt-1">
-  <div class="col-12 col-xl-8">
-    <article class="panel-card h-100">
-      <div class="panel-heading"><div><h2>Service Requests</h2><p>Track requests you submitted and work assigned directly to you.</p></div></div>
-      <div class="d-flex flex-wrap gap-2 mt-3">
-        <a class="btn btn-primary" href="{{ url_for('service_requests.index') }}">Open request queue</a>
-        <a class="btn btn-outline-primary" href="{{ url_for('reports.index') }}">Open reporting</a>
-      </div>
-      <p class="text-secondary small mt-3 mb-0">Counts are personal to your employee account. Team-wide totals are not included in this overview.</p>
-    </article>
-  </div>
-  <div class="col-12 col-xl-4">
-    <article class="panel-card h-100">
-      <div class="panel-heading"><div><h2>Workload notes</h2><p>Current personal indicators</p></div></div>
-      <ul class="list-unstyled mt-3 mb-0">
-        <li class="d-flex justify-content-between py-2 border-bottom"><span>Requests on hold</span><strong>{{ submitted_on_hold + assigned_on_hold }}</strong></li>
-        <li class="d-flex justify-content-between py-2"><span>Active assigned work</span><strong>{{ assigned_active }}</strong></li>
-      </ul>
-    </article>
-  </div>
+<section class="row g-3 mt-1"><div class="col-12 col-xl-6"><article class="panel-card h-100"><h2 class="h5">Audit activity</h2><div class="metric-value">{{ metrics.audit_events_24h }}</div><p class="text-secondary mb-0">Events recorded in the last 24 hours</p><p class="small text-secondary mt-2 mb-0">Latest event: {{ metrics.last_audit_event or 'No events recorded' }}</p></article></div><div class="col-12 col-xl-6"><article class="panel-card h-100"><h2 class="h5">Notification delivery queue</h2><div class="d-flex flex-wrap gap-4 mt-3"><div><div class="metric-value">{{ metrics.pending_notifications }}</div><div class="metric-label">Pending</div></div><div><div class="metric-value">{{ metrics.dead_notifications }}</div><div class="metric-label">Dead-lettered</div></div></div><p class="small text-secondary mt-3 mb-0">Queue counts only; message contents are not displayed.</p></article></div></section>
+{% elif dashboard_type == 'manager' %}
+<section class="row g-3 mt-2" aria-label="Team operations summary">
+{% for label,value,note in [('Teams in scope',metrics.team_count,'Authorized team scopes'),('Open incidents',metrics.open_incidents,'Not closed or cancelled'),('SLA breaches',metrics.sla_breaches,'Response or resolution target overdue'),('Requests on hold',metrics.requests_on_hold,'Assigned to your teams')] %}<div class="col-12 col-sm-6 col-xl-3"><article class="metric-card h-100"><div class="metric-label">{{ label }}</div><div class="metric-value">{{ value }}</div><div class="metric-note">{{ note }}</div></article></div>{% endfor %}
 </section>
+<section class="row g-3 mt-1"><div class="col-12 col-xl-6"><article class="panel-card h-100"><h2 class="h5">Assignment load by agent</h2>{% if assignment_load %}<div class="table-responsive mt-3"><table class="table align-middle"><thead><tr><th>Agent</th><th class="text-end">Active work</th></tr></thead><tbody>{% for row in assignment_load %}<tr><td>{{ row.agent_name }}</td><td class="text-end">{{ row.active_count }}</td></tr>{% endfor %}</tbody></table></div>{% else %}<p class="text-secondary mt-3 mb-0">No active assigned requests in your team scope.</p>{% endif %}</article></div>
+<div class="col-12 col-xl-6"><article class="panel-card h-100"><h2 class="h5">Recent SLA escalations</h2>{% if recent_escalations %}<div class="list-group list-group-flush mt-2">{% for row in recent_escalations %}<a class="list-group-item list-group-item-action px-0" href="{{ url_for('incidents.detail',ticket_id=row.ticket_id) }}"><strong>{{ row.ticket_number }} · {{ row.title }}</strong><div class="small text-secondary">{{ row.sla_type|replace('_',' ')|title }} · Level {{ row.escalation_level }} · {{ row.triggered_at }}</div></a>{% endfor %}</div>{% else %}<p class="text-secondary mt-3 mb-0">No SLA escalation events for your teams.</p>{% endif %}</article></div></section>
+{% else %}
+<section class="row g-3 mt-2" aria-label="My Service Request summary">{% for item in summary %}<div class="col-12 col-sm-6 col-xl-3"><article class="metric-card h-100"><div class="metric-label">{{ item.label }}</div><div class="metric-value">{{ item.value }}</div><div class="metric-note">{{ item.note }}</div></article></div>{% endfor %}</section>
+<section class="row g-3 mt-1"><div class="col-12 col-xl-8"><article class="panel-card h-100"><div class="panel-heading"><div><h2>Service Requests</h2><p>Track requests you submitted and work assigned directly to you.</p></div></div><div class="d-flex flex-wrap gap-2 mt-3"><a class="btn btn-primary" href="{{ url_for('service_requests.index') }}">Open request queue</a><a class="btn btn-outline-primary" href="{{ url_for('reports.index') }}">Open reporting</a></div><p class="text-secondary small mt-3 mb-0">Counts are personal to your employee account. Team-wide totals are not included in this overview.</p></article></div><div class="col-12 col-xl-4"><article class="panel-card h-100"><div class="panel-heading"><div><h2>Workload notes</h2><p>Current personal indicators</p></div></div><ul class="list-unstyled mt-3 mb-0"><li class="d-flex justify-content-between py-2 border-bottom"><span>Requests on hold</span><strong>{{ submitted_on_hold + assigned_on_hold }}</strong></li><li class="d-flex justify-content-between py-2"><span>Active assigned work</span><strong>{{ assigned_active }}</strong></li></ul></article></div></section>
+{% endif %}
 {% endblock %}

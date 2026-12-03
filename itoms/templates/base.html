@@ -25,6 +25,7 @@
       </button>
     </div>
     <div class="header-actions">
+      <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('global_search.index') }}" aria-label="Global search">Search</a>
       <button class="btn btn-sm btn-outline-secondary" id="theme-toggle" type="button" aria-label="Toggle theme">Toggle theme</button>
       <form method="post" action="{{ url_for('auth.logout') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token_value }}">

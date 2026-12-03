@@ -187,6 +187,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'")
         return response
 
+    from itoms.web.global_search import search_bp
     from itoms.web.health import health_bp
     from itoms.web.audit import audit_bp
     from itoms.web.auth import auth_bp
@@ -213,6 +214,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     from itoms.web.documents import documents_bp
     from itoms.web.system_settings import system_settings_bp
     from itoms.web.backups import backups_bp
+    app.register_blueprint(search_bp)
     app.register_blueprint(health_bp)
     app.register_blueprint(audit_bp)
     app.register_blueprint(auth_bp)
