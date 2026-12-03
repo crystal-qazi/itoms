@@ -119,6 +119,20 @@ def test_active_navigation_follows_current_endpoint():
     assert 'class="app-nav-link active" href="/reports/"' in body
 
 
+
+def test_mobile_navigation_renders_accessible_offcanvas_and_shared_links():
+    app = create_app(TestConfig)
+    body = _render_base(app)
+    assert 'id="mobile-nav-toggle"' in body
+    assert 'aria-controls="mobileNavigation"' in body
+    assert 'aria-expanded="false"' in body
+    assert 'id="mobileNavigation"' in body
+    assert 'data-bs-backdrop="true"' in body
+    assert 'aria-labelledby="mobileNavigationLabel"' in body
+    assert body.count("Service Requests") == 2
+    assert "offcanvas-body" in body
+
+
 def test_csp_allows_vendored_bootstrap_data_images():
     """Bootstrap form-select carets are inline SVG data URIs; img-src must allow them."""
     app = create_app(TestConfig)
