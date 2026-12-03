@@ -95,3 +95,22 @@ def test_mobile_navigation_uses_bootstrap_focus_and_accessible_state_hooks():
     assert "html.no-js .app-body{flex-direction:column}" in stylesheet
     assert "html.no-js .app-sidebar{display:block" in stylesheet
     assert "background:var(--surface)" in stylesheet
+
+def test_every_precached_shell_asset_is_available():
+    app = create_app(TestConfig)
+    client = app.test_client()
+    assets = (
+        "/static/vendor/bootstrap/css/bootstrap.min.css",
+        "/static/css/app.css",
+        "/static/vendor/bootstrap/js/bootstrap.bundle.min.js",
+        "/static/js/app.js",
+        "/static/manifest.webmanifest",
+        "/static/images/itoms-icon.svg",
+        "/static/images/itoms-icon-192.png",
+        "/static/images/itoms-icon-512.png",
+        "/static/offline.html",
+    )
+
+    for asset in assets:
+        response = client.get(asset)
+        assert response.status_code == 200, asset
