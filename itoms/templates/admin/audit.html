@@ -11,13 +11,15 @@
   <div class="panel-heading"><h2>Filter events</h2><p>Results are restricted to events attributed to employees in your department. Up to 200 newest matching events are shown.</p></div>
   {% if error %}<div class="alert alert-danger mt-3" role="alert">{{ error }}</div>{% endif %}
   <form method="get" action="{{ url_for('audit.index') }}" class="row g-3 mt-1">
-    <div class="col-12 col-md-4"><label class="form-label" for="audit-event">Event contains</label><input class="form-control" id="audit-event" name="event_key" value="{{ filters.event_key }}" maxlength="160"></div>
-    <div class="col-12 col-md-3"><label class="form-label" for="audit-target">Target type contains</label><input class="form-control" id="audit-target" name="target_type" value="{{ filters.target_type }}" maxlength="120"></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="audit-event">Event contains</label><input class="form-control" id="audit-event" name="event_key" value="{{ filters.event_key }}" maxlength="160"></div>
+    <div class="col-12 col-md-3"><label class="form-label" for="audit-actor">Actor name, code or ID</label><input class="form-control" id="audit-actor" name="actor" value="{{ filters.actor }}" maxlength="200"></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="audit-target">Target type</label><input class="form-control" id="audit-target" name="target_type" value="{{ filters.target_type }}" maxlength="120"></div>
+    <div class="col-12 col-md-2"><label class="form-label" for="audit-target-id">Target ID</label><input class="form-control" id="audit-target-id" name="target_id" value="{{ filters.target_id }}" maxlength="255"></div>
     <div class="col-12 col-md-2"><label class="form-label" for="audit-outcome">Outcome</label><select class="form-select" id="audit-outcome" name="outcome"><option value="">All</option>{% for value in ['SUCCESS','FAILURE','DENIED'] %}<option value="{{ value }}" {% if filters.outcome == value %}selected{% endif %}>{{ value|title }}</option>{% endfor %}</select></div>
-    <div class="col-6 col-md-1"><label class="form-label" for="audit-from">From</label><input class="form-control" id="audit-from" name="date_from" type="date" value="{{ filters.date_from }}"></div>
-    <div class="col-6 col-md-1"><label class="form-label" for="audit-to">To</label><input class="form-control" id="audit-to" name="date_to" type="date" value="{{ filters.date_to }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="audit-from">From</label><input class="form-control" id="audit-from" name="date_from" type="date" value="{{ filters.date_from }}"></div>
+    <div class="col-6 col-md-3"><label class="form-label" for="audit-to">To</label><input class="form-control" id="audit-to" name="date_to" type="date" value="{{ filters.date_to }}"></div>
     <div class="col-12 d-flex gap-2"><button class="btn btn-primary" type="submit">Apply filters</button><a class="btn btn-outline-secondary" href="{{ url_for('audit.index') }}">Clear</a>
-      <a class="btn btn-outline-primary ms-auto" href="{{ url_for('audit.export_csv', event_key=filters.event_key, target_type=filters.target_type, outcome=filters.outcome, date_from=filters.date_from, date_to=filters.date_to) }}">Export CSV</a></div>
+      <a class="btn btn-outline-primary ms-auto" href="{{ url_for('audit.export_csv', event_key=filters.event_key, actor=filters.actor, target_type=filters.target_type, target_id=filters.target_id, outcome=filters.outcome, date_from=filters.date_from, date_to=filters.date_to) }}">Export CSV</a></div>
   </form>
 </section>
 
