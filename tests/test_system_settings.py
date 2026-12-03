@@ -145,6 +145,29 @@ def test_notification_rules_reject_modules_without_consumers(monkeypatch):
         )
 
 
+def test_notification_rules_return_empty_for_modules_without_consumers(monkeypatch):
+    monkeypatch.setattr(
+        system_settings, "_transaction",
+        lambda: pytest.fail("unsupported notification modules must not query stored rules"),
+    )
+    assert system_settings.get_notification_rules(
+        module_key="projects", event_key="TASK_CREATED",
+    ) == []
+
+
+def test_legacy_unsupported_notification_rule_cannot_be_changed(monkeypatch):
+    connection = FakeConnection(first={
+        "module_key": "projects", "rule_key": "legacy_project_rule", "is_enabled": 1,
+    })
+    monkeypatch.setattr(system_settings, "_transaction", lambda: (connection, connection.fake_cursor))
+    monkeypatch.setattr(system_settings, "has_permission_in_transaction", lambda *_: True)
+    with pytest.raises(system_settings.SystemSettingsError, match="not yet supported"):
+        system_settings.set_notification_rule_enabled(
+            actor_employee_id=9, rule_id=7, is_enabled=False,
+        )
+    assert connection.rolled_back and not connection.committed
+
+
 def test_approval_policy_is_limited_to_supported_workflows(monkeypatch):
     monkeypatch.setattr(
         system_settings, "_transaction",
