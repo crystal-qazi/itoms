@@ -33,7 +33,12 @@ def test_manifest_exposes_installable_application_metadata():
     assert manifest["scope"] == "/"
     assert manifest["theme_color"]
     assert manifest["icons"]
+    assert {icon["sizes"] for icon in manifest["icons"]} == {"192x192", "512x512"}
     assert all(icon["src"].startswith("/static/") for icon in manifest["icons"])
+    for icon in manifest["icons"]:
+        icon_response = app.test_client().get(icon["src"])
+        assert icon_response.status_code == 200
+        assert icon_response.mimetype == "image/svg+xml"
 
 
 def test_root_service_worker_is_scoped_and_not_cached():
