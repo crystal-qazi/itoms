@@ -8,3 +8,25 @@
 .eyebrow a{color:var(--brand)}
 
 .settings-section-nav{display:flex;flex-wrap:wrap;gap:8px;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px}.settings-section-nav a{display:inline-block;padding:7px 11px;border-radius:7px;color:var(--brand);text-decoration:none;font-weight:600}.settings-section-nav a:hover,.settings-section-nav a:focus-visible{background:var(--brand-soft);outline:2px solid var(--brand);outline-offset:2px}.settings-section-nav a:focus-visible{outline-offset:3px}
+
+/* Responsive navigation: desktop sidebar remains unchanged; Bootstrap offcanvas
+   provides the mobile backdrop, Escape handling and focus trap. */
+.header-brand-group{display:flex;align-items:center;gap:12px}
+.mobile-nav-toggle{display:none;align-items:center;gap:7px}
+.mobile-navigation{--bs-offcanvas-width:min(86vw,320px);background:var(--surface);color:var(--text);border-right:1px solid var(--line)}
+.mobile-navigation .offcanvas-header{border-bottom:1px solid var(--line)}
+.mobile-navigation .offcanvas-title{font-size:15px;font-weight:700;color:var(--text)}
+.mobile-navigation .offcanvas-body{padding:20px 16px}
+.mobile-navigation .app-navigation{min-height:100%;padding-bottom:20px}
+.offline-body{min-height:100vh;display:grid;place-items:center;padding:24px}
+.offline-page{width:min(100%,480px);padding:36px;background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.offline-page .brand-mark{margin-bottom:24px}
+.offline-page h1{font-size:28px;font-weight:750;letter-spacing:-.03em;margin:8px 0 12px}
+.offline-page p:not(.eyebrow){color:var(--muted);margin-bottom:22px}
+@media(max-width:600px){
+  .mobile-nav-toggle{display:inline-flex}
+  .app-sidebar{display:none}
+  .app-main{padding:22px 14px}
+  .page-heading{align-items:flex-start;flex-direction:column}
+  .app-footer{padding:12px 14px;gap:8px;flex-wrap:wrap}
+}
