@@ -224,3 +224,15 @@ See `docs/engineering/PHASES_A_TO_D_COMPLETION_REVIEW_2026-11-28.md` for the con
 - Automated results (clean environment, MySQL running): unit suite **318 passed**; `compileall` OK; Bandit **0 High / 15 Medium / 6 Low** (pre-existing patterns); `pip-audit` clean; MySQL integration suites combined **88 passed / 6 failed / 2 skipped**, all failures root-caused to assessment-harness environment mismatches (document scan-bypass mode, Windows short-name temp paths, one concurrent-claimer flake that passes 7/7 standalone) — no product regression found in integration runs.
 - Full record: `docs/PRODUCT_REALITY_ASSESSMENT.md`. Remediation plan: `docs/PRODUCT_REMEDIATION_ROADMAP.md` (Phases A–F; Phase A = audit viewer, real `/health`, truthful config surfaces, nav active-state fix).
 - All work remains on `feature/itoms-foundation`. Nothing merged to `main`; no production data accessed; no branches or PRs altered.
+
+
+## Phase A — Product trust and observability implementation — 2026-12-03
+
+- Added migration 051, which introduces the `audit.read` permission and grants it to the Initial System Administrator role. The viewer enforces a department-scoped permission check and restricts its query to audit events attributed to employees in the actor's department.
+- Added the Audit Events page at `/admin/audit/` with event/target/outcome/date filters, readable structured details, recognized secret-field redaction and CSV export. CSV formula-leading values are neutralized.
+- Replaced the static `/health` response with database, document-storage, backup-storage and antivirus-configuration checks. The endpoint exposes only component states; database/storage failures return HTTP 503.
+- Corrected the sidebar's active state to follow the current Flask endpoint.
+- Restricted configurable notification rules to Service Requests, the only module currently consuming them. The System Settings page now explicitly explains that other modules use existing fixed routing; unsupported module rules cannot be created and are not presented as actionable configuration.
+- Added regression coverage for audit authorization/scoping/redaction/export, health success/failure, navigation visibility and unsupported notification configuration.
+- **Not yet accepted:** local pytest, MySQL migration/integration execution, browser verification and CI have not been run from this environment. Migration 051 must be applied on the user's development database before the audit permission appears. Do not run migrations against production.
+- Branch: `feature/itoms-foundation`. No application changes were merged to `main` and no production database was accessed.
