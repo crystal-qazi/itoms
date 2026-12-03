@@ -12,7 +12,7 @@ Phase C is the roadmap's P1 role-aware dashboard and global search work.
 
 - Staff: preserve the current personal Service Request overview.
 - Manager/team lead: team-scoped open incidents, SLA breaches, requests on hold, assignment load by agent and recent escalations.
-- Administrator: platform-level operational counters plus safe audit/notification health indicators.
+- Administrator: department-scoped operational counters plus department-scoped audit/notification health indicators. The bootstrap administrator is explicitly department-scoped; platform-wide totals are not exposed.
 - Global search: service requests, incidents, changes, releases, problems, documents and employees.
 
 ## Security/architecture constraints
@@ -26,6 +26,16 @@ Phase C is the roadmap's P1 role-aware dashboard and global search work.
 
 ## Current state
 
-This is a kickoff record only. A dedicated implementation branch and detailed implementation contract were created. No Phase C application code, tests, or CI result are claimed yet. Next work is to map the actual module schemas and authorization contracts, then implement and test the dashboards and search in bounded steps.
+Implementation is underway on `feature/phase-c-dashboards-search`.
+
+- Added role-aware dashboard service and templates: staff personal view retained; manager view uses authorized incident teams and separately checks `service_request.read` before calculating request metrics; administrator metrics are constrained to the employee's department.
+- Added global search route, header search form and results page for service requests, incidents, changes, releases, problems, documents and employees.
+- Search uses existing module read services, record-level authorization, metadata-only matching and escaped SQL `LIKE` wildcards. Document links are returned only where the existing document service permits download.
+- Added unit tests for role precedence, fallback behavior, invalid identities, search validation, result limits and downloadable-document filtering.
+- Latest implementation commit: `1a4470512046cd2e98acc299c7abf0b77a4b32a5`.
+- CI run `47096026849`: Python tests, compile checks and dependency/security gates passed; MySQL 8.4 migration/integration job is still running at the time of this record.
+- Search currently reuses bounded module read services; candidate windows and result coverage still require further validation before Phase C can be called complete.
+
+No production deployment or operational data changes. Phase B manual browser/PWA acceptance remains a separate open item.
 
 Phase B manual browser/PWA acceptance remains a separate open item and is not closed by starting Phase C.
