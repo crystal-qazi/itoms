@@ -161,6 +161,17 @@ All records created for this acceptance run were removed from `itoms_qa_assessme
 - Timings are from the local threaded Werkzeug dev server; re-measure on the production WSGI target during deployment acceptance.
 - Phase B mobile/PWA acceptance is a separate task and is not declared complete here. Phase C browser acceptance items in §2–§4 are complete except the two BLOCKED items above.
 
-## 7. Evidence index
+## 7. CI verification
+
+Baseline run for `851245e` was green (47102359787). The first CI run for this acceptance's commits (`1713288`, run 47110836005) failed in `mysql-migrations` → step "Run approval service integration tests on MySQL 8.4". Diagnosis:
+
+- The acceptance commits touch only `itoms/static/css/app.css`, a new unit test file, and this documentation — none is loaded by `pytest -q tests/integration`.
+- Reproduced locally against the isolated QA schema: `tests/integration/test_notifications_outbox_mysql.py::test_eight_concurrent_outbox_claimers_receive_disjoint_batches` failed with `mysql.connector.errors.InternalError: 1213 (40001): Deadlock found when trying to get lock` (1 failure in 4 isolated reruns; 98 passed / 2 skipped / 1 failed in the full integration run).
+- The test originates from commit `bf050ea` (notifications outbox phase), predating Phase C, and the same step also failed on `dbb2800` before succeeding on `851245e` — consistent with a pre-existing intermittent race in the 8-thread outbox claim test, not a Phase C regression.
+- Out of scope for this acceptance task (dashboards + search); recorded here as a follow-up item for the notifications module owner: make the concurrent-claim integration test retry/tolerate InnoDB deadlock 1213 or harden the claim query.
+
+This documentation commit also re-triggers the workflow; the re-run result is recorded in the final acceptance summary.
+
+## 8. Evidence index
 
 `docs/qa/evidence/`: `dash_{mgr,staff,admin}_{1366,768,492}.png`, `dash_admin_dark_1366.png`, `search_mgr_{1366,768,492}.png`. Screenshots contain only synthetic `zeta9`/`b3x7` QA data — no credentials, tokens or personal data. DOM/accessibility/console evidence is embedded in the tables above (accessibility-tree snapshots were read live; not committed as raw files).
