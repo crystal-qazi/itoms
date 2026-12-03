@@ -84,6 +84,7 @@
       <div class="nav-section-label mt-4">ADMINISTRATION</div>
       {% if can_manage_directory %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('directory_admin.') else '' }}" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>{% endif %}
       {% if can_manage_role_permissions %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('role_permissions.') else '' }}" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>{% endif %}
+      {% if can_read_audit %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('audit.') else '' }}" href="{{ url_for('audit.index') }}">Audit Events</a>{% endif %}
       {% if can_manage_system_settings %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('system_settings.') else '' }}" href="{{ url_for('system_settings.index') }}">System Settings</a>{% endif %}
       {% if can_manage_backups or can_restore_backups %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('backups.') else '' }}" href="{{ url_for('backups.index') }}">Backup &amp; Recovery</a>{% endif %}
     </aside>
