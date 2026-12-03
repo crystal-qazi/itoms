@@ -6,6 +6,7 @@
     });
   }
   const navigation = document.getElementById("mobileNavigation");
+  if (window.bootstrap?.Offcanvas) document.documentElement.classList.remove("no-js");
   const navigationToggle = document.getElementById("mobile-nav-toggle");
   if (navigation && navigationToggle) {
     navigation.addEventListener("show.bs.offcanvas", () => {
@@ -19,7 +20,7 @@
     });
     navigation.querySelectorAll("a[href]").forEach((link) => {
       link.addEventListener("click", () => {
-        const instance = window.bootstrap?.Offcanvas.getInstance(navigation);
+        const instance = window.bootstrap?.Offcanvas?.getInstance(navigation);
         if (instance) instance.hide();
       });
     });
