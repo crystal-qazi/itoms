@@ -78,3 +78,17 @@ def test_offline_fallback_contains_no_protected_data_or_inline_script():
     assert "protected workspaces" in page
     assert "<script" not in page
     assert "onclick=" not in page
+
+def test_mobile_navigation_uses_bootstrap_focus_and_accessible_state_hooks():
+    app = create_app(TestConfig)
+    client = app.test_client()
+    script = client.get("/static/js/app.js").get_data(as_text=True)
+    stylesheet = client.get("/static/css/app.css").get_data(as_text=True)
+
+    assert 'show.bs.offcanvas' in script
+    assert 'hidden.bs.offcanvas' in script
+    assert 'navigationToggle.focus()' in script
+    assert 'navigation.querySelectorAll("a[href]")' in script
+    assert ".mobile-nav-toggle{display:none}" in stylesheet
+    assert ".mobile-nav-toggle{display:inline-flex}" in stylesheet
+    assert "background:var(--surface)" in stylesheet
