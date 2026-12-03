@@ -5,6 +5,26 @@
       navigator.serviceWorker.register("/service-worker.js", { scope: "/" }).catch(() => {});
     });
   }
+  const navigation = document.getElementById("mobileNavigation");
+  const navigationToggle = document.getElementById("mobile-nav-toggle");
+  if (navigation && navigationToggle) {
+    navigation.addEventListener("show.bs.offcanvas", () => {
+      navigationToggle.setAttribute("aria-expanded", "true");
+      navigationToggle.setAttribute("aria-label", "Close navigation");
+    });
+    navigation.addEventListener("hidden.bs.offcanvas", () => {
+      navigationToggle.setAttribute("aria-expanded", "false");
+      navigationToggle.setAttribute("aria-label", "Open navigation");
+      if (window.matchMedia("(max-width: 600px)").matches) navigationToggle.focus();
+    });
+    navigation.querySelectorAll("a[href]").forEach((link) => {
+      link.addEventListener("click", () => {
+        const instance = window.bootstrap?.Offcanvas.getInstance(navigation);
+        if (instance) instance.hide();
+      });
+    });
+  }
+
   const root = document.documentElement;
   const button = document.getElementById("theme-toggle");
   if (!button) return;
