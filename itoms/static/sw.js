@@ -8,8 +8,8 @@ const SHELL_ASSETS = [
   "/static/js/app.js",
   "/static/manifest.webmanifest",
   "/static/images/itoms-icon.svg",
-  "/static/images/itoms-icon-192.svg",
-  "/static/images/itoms-icon-512.svg",
+  "/static/images/itoms-icon-192.png",
+  "/static/images/itoms-icon-512.png",
   "/static/offline.html"
 ];
 
