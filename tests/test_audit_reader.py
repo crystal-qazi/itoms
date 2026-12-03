@@ -62,7 +62,8 @@ def test_audit_reader_scopes_to_department_and_redacts_sensitive_details(monkeyp
     monkeypatch.setattr(audit_reader, "get_connection", lambda: connection)
 
     events = audit_reader.list_audit_events(
-        actor_employee_id=3, event_key="LOGIN", outcome="DENIED",
+        actor_employee_id=3, event_key="LOGIN", actor="Synthetic",
+        target_type="account", target_id="8", outcome="DENIED",
         date_from="2026-12-01", date_to="2026-12-03",
     )
 
@@ -70,6 +71,8 @@ def test_audit_reader_scopes_to_department_and_redacts_sensitive_details(monkeyp
     query, params = connection.cursor_instance.calls[-1]
     assert "actor.department_id=%s" in query
     assert "e.event_key LIKE %s" in query
+    assert "actor.full_name LIKE %s" in query
+    assert "e.target_id LIKE %s" in query
     assert "e.outcome=%s" in query
     assert params[0] == 7
     assert events[0]["details"]["password"] == "[REDACTED]"
