@@ -23,10 +23,4 @@
 .offline-page .brand-mark{margin-bottom:24px}
 .offline-page h1{font-size:28px;font-weight:750;letter-spacing:-.03em;margin:8px 0 12px}
 .offline-page p:not(.eyebrow){color:var(--muted);margin-bottom:22px}
-@media(max-width:600px){
-  .mobile-nav-toggle{display:inline-flex}
-  .app-sidebar{display:none}
-  .app-main{padding:22px 14px}
-  .page-heading{align-items:flex-start;flex-direction:column}
-  .app-footer{padding:12px 14px;gap:8px;flex-wrap:wrap}
-}
+@media(max-width:600px){.mobile-nav-toggle{display:inline-flex}}
