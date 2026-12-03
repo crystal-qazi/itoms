@@ -132,17 +132,29 @@ def test_notification_rule_requires_a_valid_recipient_reference(monkeypatch):
         )
 
 
-def test_notification_rules_reject_modules_without_consumers(monkeypatch):
+def test_notification_rule_web_route_rejects_unsupported_modules(monkeypatch):
+    from itoms.web import system_settings as web
+
+    app = _app_with_identity()
     monkeypatch.setattr(
-        system_settings, "_transaction",
-        lambda: pytest.fail("database must not be opened for unsupported notification module"),
+        web, "create_notification_rule",
+        lambda **_: pytest.fail("unsupported notification module must be rejected before service call"),
     )
-    with pytest.raises(system_settings.SystemSettingsError, match="only for Service Requests"):
-        system_settings.create_notification_rule(
-            actor_employee_id=9, rule_key="project_rule", module_key="projects",
-            event_key="TASK_CREATED", recipient_type="REQUESTER",
-            recipient_reference=None, channel="IN_APP",
-        )
+    client = app.test_client()
+    with client.session_transaction() as state:
+        state["csrf_token"] = "expected-token"
+    response = client.post(
+        "/admin/system-settings/notification-rules",
+        data={
+            "csrf_token": "expected-token", "rule_key": "project_rule",
+            "module_key": "projects", "event_key": "PROJECT_CREATED",
+            "recipient_type": "REQUESTER", "recipient_reference": "",
+            "channel": "IN_APP",
+        },
+    )
+    assert response.status_code == 302
+    with client.session_transaction() as state:
+        assert any("only for Service Requests" in message for _, message in state.get("_flashes", []))
 
 
 def test_notification_rules_return_empty_for_modules_without_consumers(monkeypatch):
