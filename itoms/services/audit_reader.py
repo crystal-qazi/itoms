@@ -148,7 +148,7 @@ def build_audit_csv(events: list[dict]) -> str:
         ]
         safe_values = []
         for value in values:
-            if isinstance(value, str) and value.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@")):
+            if isinstance(value, str) and value.lstrip(" \t\r\n").startswith(("=", "+", "-", "@")):
                 value = "'" + value
             safe_values.append(value)
         writer.writerow(safe_values)
