@@ -170,7 +170,7 @@ def create_incident(*, actor_employee_id: int, title: str, description: str,
         cur.close()
         conn.close()
 
-def list_incidents(*, actor_employee_id: int, limit: int = 50, team_id: int | None = None, status: str | None = None, priority: str | None = None) -> list[dict]:
+def list_incidents(*, actor_employee_id: int, limit: int = 50, team_id: int | None = None, status: str | None = None, priority: str | None = None, search: str | None = None) -> list[dict]:
     """Return only incidents readable under the caller's OWN/TEAM/DEPARTMENT scopes."""
     limit = max(1, min(int(limit), 100))
     scope_clauses, scope_params = [], []
@@ -202,6 +202,11 @@ def list_incidents(*, actor_employee_id: int, limit: int = 50, team_id: int | No
     if not scope_clauses:
         return []
 
+    search_text=(search or '').strip()
+    if len(search_text)>80:
+        raise IncidentError('Incident search text must be at most 80 characters.')
+    escaped=search_text.replace('!','!!').replace('%','!%').replace('_','!_')
+    pattern=f'%{escaped}%' if search_text else None
     filters, filter_params = [], []
     if team_id is not None:
         if team_id not in team_ids:
@@ -211,6 +216,9 @@ def list_incidents(*, actor_employee_id: int, limit: int = 50, team_id: int | No
         filters.append("i.status=%s"); filter_params.append(status)
     if priority in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
         filters.append("i.priority=%s"); filter_params.append(priority)
+    if pattern:
+        filters.append("(i.ticket_number LIKE %s ESCAPE '!' OR i.title LIKE %s ESCAPE '!')")
+        filter_params.extend([pattern,pattern])
     where = " WHERE (" + " OR ".join(scope_clauses) + ")"
     if filters:
         where += " AND " + " AND ".join(filters)

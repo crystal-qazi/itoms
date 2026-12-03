@@ -380,7 +380,11 @@ def upload_document(
         cur.close()
         conn.close()
 
-def list_documents(*, employee_id: int) -> list[dict]:
+def list_documents(*, employee_id: int, search: str | None = None) -> list[dict]:
+    term=(search or '').strip()
+    if len(term)>80: raise DocumentError('Document search text must be at most 80 characters.')
+    escaped=term.replace('!','!!').replace('%','!%').replace('_','!_')
+    pattern=f'%{escaped}%' if term else None
     conn = get_connection()
     cur = conn.cursor(dictionary=True)
     try:
@@ -395,8 +399,9 @@ def list_documents(*, employee_id: int) -> list[dict]:
                FROM managed_files f
                JOIN employees uploader ON uploader.employee_id=f.uploaded_by
                LEFT JOIN document_folders df ON df.folder_id=f.folder_id
+               WHERE (%s IS NULL OR f.original_filename LIKE %s ESCAPE '!')
                ORDER BY f.created_at DESC,f.file_id DESC LIMIT 500""",
-            (employee_id,),
+            (employee_id,pattern,pattern),
         )
         rows = cur.fetchall()
     finally:

@@ -78,7 +78,11 @@ def _assert_sqa_release_gate(cur, release_key: str):
         raise ReleaseError("SQA gate: an APPROVED sign-off is required and every recorded sign-off must be APPROVED.")
 
 
-def list_releases(*,actor_employee_id:int):
+def list_releases(*,actor_employee_id:int,search:str|None=None):
+    term=(search or '').strip()
+    if len(term)>80: raise ReleaseError('Release search text must be at most 80 characters.')
+    escaped=term.replace('!','!!').replace('%','!%').replace('_','!_')
+    pattern=f'%{escaped}%' if term else None
     conn=get_connection(); cur=conn.cursor(dictionary=True)
     try:
         cur.execute("""SELECT r.release_id,r.release_key,r.version_label,r.status,r.target_at,r.service_id,
@@ -92,7 +96,8 @@ def list_releases(*,actor_employee_id:int):
             JOIN employees e ON e.employee_id=r.created_by
             LEFT JOIN service_records s ON s.service_id=r.service_id
             LEFT JOIN teams st ON st.team_id=s.owner_team_id
-            ORDER BY r.created_at DESC LIMIT 200""")
+            WHERE (%s IS NULL OR r.release_key LIKE %s ESCAPE '!' OR r.version_label LIKE %s ESCAPE '!')
+            ORDER BY r.created_at DESC LIMIT 200""",(pattern,pattern,pattern))
         rows=cur.fetchall()
     finally:
         cur.close(); conn.close()

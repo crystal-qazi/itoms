@@ -124,9 +124,13 @@ def create_problem(
         cur.close()
         conn.close()
 
-def list_problems(*, actor_employee_id: int, status: str | None = None) -> list[dict]:
+def list_problems(*, actor_employee_id: int, status: str | None = None, search: str | None = None) -> list[dict]:
     if status and status not in PROBLEM_STATUSES:
         raise ProblemError("Invalid problem status filter.")
+    term=(search or '').strip()
+    if len(term)>80: raise ProblemError('Problem search text must be at most 80 characters.')
+    escaped=term.replace('!','!!').replace('%','!%').replace('_','!_')
+    pattern=f'%{escaped}%' if term else None
     conn = get_connection()
     cur = conn.cursor(dictionary=True)
     try:
@@ -142,11 +146,12 @@ def list_problems(*, actor_employee_id: int, status: str | None = None) -> list[
                LEFT JOIN problem_incident_links l ON l.problem_id=p.problem_id
                WHERE t.is_active=TRUE AND d.is_active=TRUE
                  AND (%s IS NULL OR p.status=%s)
+                 AND (%s IS NULL OR p.problem_key LIKE %s ESCAPE '!' OR p.title LIKE %s ESCAPE '!')
                GROUP BY p.problem_id,p.problem_key,p.title,p.priority,p.status,
                         p.owner_team_id,p.assigned_to,p.created_at,p.updated_at,
                         t.team_name,t.department_id,e.full_name
                ORDER BY p.updated_at DESC,p.problem_id DESC LIMIT 500""",
-            (status, status),
+            (status, status, pattern, pattern, pattern),
         )
         rows = cur.fetchall()
         visible = []

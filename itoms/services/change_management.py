@@ -20,7 +20,11 @@ def _context(row):
         resource_id=str(row["change_id"]),
     )
 
-def list_changes(*, actor_employee_id:int, limit:int=100):
+def list_changes(*, actor_employee_id:int, limit:int=100, search:str|None=None):
+    term=(search or '').strip()
+    if len(term)>80: raise ChangeError('Change search text must be at most 80 characters.')
+    escaped=term.replace('!','!!').replace('%','!%').replace('_','!_')
+    pattern=f'%{escaped}%' if term else None
     conn=get_connection(); cur=conn.cursor(dictionary=True)
     try:
         cur.execute("""SELECT c.change_id,c.change_number,c.title,c.change_type,c.risk_level,c.status,
@@ -37,7 +41,8 @@ def list_changes(*, actor_employee_id:int, limit:int=100):
               ON ot.employee_id=c.owner_employee_id AND ot.is_primary=TRUE
             LEFT JOIN teams ot_team
               ON ot_team.team_id=ot.team_id AND ot_team.department_id=e.department_id
-            ORDER BY c.created_at DESC,c.change_id DESC LIMIT %s""",(min(max(limit,1),200),))
+            WHERE (%s IS NULL OR c.change_number LIKE %s ESCAPE '!' OR c.title LIKE %s ESCAPE '!')
+            ORDER BY c.created_at DESC,c.change_id DESC LIMIT %s""",(pattern,pattern,pattern,min(max(limit,1),200)))
         rows=cur.fetchall()
     finally: cur.close(); conn.close()
     visible=[]

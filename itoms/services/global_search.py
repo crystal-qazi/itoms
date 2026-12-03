@@ -40,23 +40,23 @@ def search_all(*, actor_employee_id: int, query: str, per_type_limit: int = 8) -
         if _matches(term, row.get("request_number"), row.get("title")):
             add("service_requests","Service request",row["title"],row["request_number"],
                 "service_requests.detail",request_id=row["request_id"])
-    for row in list_incidents(actor_employee_id=actor_employee_id, limit=100):
+    for row in list_incidents(actor_employee_id=actor_employee_id, search=term, limit=100):
         if _matches(term,row.get("ticket_number"),row.get("title")):
             add("incidents","Incident",row["title"],row["ticket_number"],
                 "incidents.detail",ticket_id=row["ticket_id"])
-    for row in list_changes(actor_employee_id=actor_employee_id, limit=200):
+    for row in list_changes(actor_employee_id=actor_employee_id, search=term, limit=200):
         if _matches(term,row.get("change_number"),row.get("title")):
             add("changes","Change",row["title"],row["change_number"],
                 "changes.detail",change_id=row["change_id"])
-    for row in list_releases(actor_employee_id=actor_employee_id):
+    for row in list_releases(actor_employee_id=actor_employee_id, search=term):
         if _matches(term,row.get("release_key"),row.get("version_label")):
             add("releases","Software release",row["release_key"],row["version_label"],
                 "releases.index")
-    for row in list_problems(actor_employee_id=actor_employee_id):
+    for row in list_problems(actor_employee_id=actor_employee_id, search=term):
         if _matches(term,row.get("problem_key"),row.get("title")):
             add("problems","Problem",row["title"],row["problem_key"],
                 "problems.detail",problem_id=row["problem_id"])
-    for row in list_documents(employee_id=actor_employee_id):
+    for row in list_documents(employee_id=actor_employee_id, search=term):
         if row.get("can_download") and _matches(term,row.get("original_filename")):
             add("documents","Document",row["original_filename"],
                 row.get("folder_name") or "Document library","documents.download",
