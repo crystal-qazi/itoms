@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta
 from io import StringIO
 
 from itoms.db.connection import get_connection
-from itoms.services.authorization import has_permission
+from itoms.services.authorization import ResourceContext, has_permission
 
 
 class AuditAccessError(PermissionError):
@@ -47,8 +47,6 @@ def list_audit_events(
     outcome: str = "", date_from: str = "", date_to: str = "", limit: int = 200,
 ) -> list[dict]:
     """List events attributed to employees in the caller's own department."""
-    if not has_permission(actor_employee_id, "audit.read"):
-        raise AuditAccessError("Not authorized to read audit events.")
     start = _parse_date(date_from, "Start date")
     end = _parse_date(date_to, "End date")
     if start and end and start > end:
@@ -69,6 +67,11 @@ def list_audit_events(
         if not employee or employee["department_id"] is None:
             raise AuditAccessError("Audit access requires an active department assignment.")
         department_id = int(employee["department_id"])
+        if not has_permission(
+            actor_employee_id, "audit.read",
+            ResourceContext(department_id=department_id),
+        ):
+            raise AuditAccessError("Not authorized to read audit events.")
 
         clauses = ["actor.department_id=%s"]
         params: list = [department_id]
