@@ -157,14 +157,15 @@ def test_notification_rule_web_route_rejects_unsupported_modules(monkeypatch):
         assert any("only for Service Requests" in message for _, message in state.get("_flashes", []))
 
 
-def test_notification_rules_return_empty_for_modules_without_consumers(monkeypatch):
-    monkeypatch.setattr(
-        system_settings, "_transaction",
-        lambda: pytest.fail("unsupported notification modules must not query stored rules"),
-    )
+def test_notification_rule_service_remains_generic_for_future_consumers(monkeypatch):
+    connection = FakeConnection()
+    monkeypatch.setattr(system_settings, "_transaction", lambda: (connection, connection.fake_cursor))
     assert system_settings.get_notification_rules(
-        module_key="projects", event_key="TASK_CREATED",
+        module_key="projects", event_key="PROJECT_CREATED",
     ) == []
+    query, params = connection.fake_cursor.statements[0]
+    assert "FROM system_notification_rules" in query
+    assert params == ("projects", "PROJECT_CREATED")
 
 
 def test_legacy_unsupported_notification_rule_cannot_be_changed(monkeypatch):
