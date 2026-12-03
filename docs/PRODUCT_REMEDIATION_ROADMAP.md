@@ -52,6 +52,9 @@ Priorities: **P1** blocks real deployment or breaks a product promise · **P2** 
 
 ## Phase C — Role-aware dashboard + global search (P1)
 
+**Kickoff — 2026-12-03:** implementation branch `feature/phase-c-dashboards-search` created from the verified Phase B documentation head. The implementation contract and security/acceptance criteria are recorded in `docs/qa/PHASE_C_IMPLEMENTATION_PLAN_2026-12-03.md`. No Phase C application code or completion claim is included in this kickoff commit yet; module schema/permission mapping and implementation verification are the next engineering steps.
+
+
 7. **Role-specific dashboards.**
    - Manager/lead view: team open-incident count, SLA-breach count, requests-on-hold, assignment load by agent, recent escalations.
    - Admin view: platform-level counters + audit/notification health.
