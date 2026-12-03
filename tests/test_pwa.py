@@ -91,4 +91,7 @@ def test_mobile_navigation_uses_bootstrap_focus_and_accessible_state_hooks():
     assert 'navigation.querySelectorAll("a[href]")' in script
     assert ".mobile-nav-toggle{display:none}" in stylesheet
     assert ".mobile-nav-toggle{display:inline-flex}" in stylesheet
+    assert "html.no-js .mobile-nav-toggle{display:none}" in stylesheet
+    assert "html.no-js .app-sidebar{display:block" in stylesheet
+    assert 'class="no-js"' in client.get("/").get_data(as_text=True)
     assert "background:var(--surface)" in stylesheet
