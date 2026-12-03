@@ -56,10 +56,10 @@ def settings_admin(mysql_app):
             (f"Settings Admin {suffix}", "Temporary System Settings integration role"),
         )
         role_id = int(cur.lastrowid)
-        cur.execute("SELECT permission_id FROM permissions WHERE permission_key IN (%s,%s,%s)",
-                    ("system.settings.manage", "approvals.create", "service_request.update"))
+        cur.execute("SELECT permission_id FROM permissions WHERE permission_key IN (%s,%s,%s,%s)",
+                    ("system.settings.manage", "approvals.create", "service_request.update", "audit.read"))
         permission_ids = [int(row[0]) for row in cur.fetchall()]
-        assert len(permission_ids) == 3, "System Settings, approval and Service Request permission migrations must be applied"
+        assert len(permission_ids) == 4, "System Settings, approval, Service Request and audit permissions must be applied"
         cur.executemany("INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
                         [(role_id, permission_id) for permission_id in permission_ids])
         cur.execute(
@@ -129,6 +129,73 @@ def settings_admin(mysql_app):
     finally:
         cursor.close()
         cleanup.close()
+
+
+def test_audit_reader_enforces_department_scope_and_redacts_details(settings_admin):
+    from itoms.db.connection import get_connection
+    from itoms.services.audit import record_event
+    from itoms.services.audit_reader import list_audit_events
+
+    actor = settings_admin["employee_id"]
+    suffix = settings_admin["suffix"]
+    event_key = f"AUDIT_SCOPE_TEST_{suffix}"
+    record_event(
+        actor_employee_id=actor, event_key=event_key,
+        target_type="audit_scope_test", target_id=suffix,
+        details={"password": "must-not-display", "client_secret": "must-not-display", "note": "safe"},
+    )
+
+    conn = get_connection()
+    cur = conn.cursor()
+    outsider_department_id = None
+    outsider_employee_id = None
+    try:
+        cur.execute(
+            "INSERT INTO departments (department_name) VALUES (%s)",
+            (f"Audit outsider {suffix}",),
+        )
+        outsider_department_id = int(cur.lastrowid)
+        cur.execute(
+            "INSERT INTO employees (employee_code,full_name,department_id) VALUES (%s,%s,%s)",
+            (f"AUD-OUT-{suffix}", f"Audit outsider {suffix}", outsider_department_id),
+        )
+        outsider_employee_id = int(cur.lastrowid)
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        cur.close()
+        conn.close()
+
+    try:
+        record_event(
+            actor_employee_id=outsider_employee_id, event_key=event_key,
+            target_type="audit_scope_test", target_id=suffix,
+            details={"note": "outside department"},
+        )
+        events = list_audit_events(actor_employee_id=actor, event_key=event_key)
+        assert len(events) == 1
+        assert events[0]["actor_employee_id"] == actor
+        assert events[0]["details"]["password"] == "[REDACTED]"
+        assert events[0]["details"]["client_secret"] == "[REDACTED]"
+        assert events[0]["details"]["note"] == "safe"
+    finally:
+        cleanup = get_connection()
+        cursor = cleanup.cursor()
+        try:
+            if outsider_employee_id:
+                cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (outsider_employee_id,))
+                cursor.execute("DELETE FROM employees WHERE employee_id=%s", (outsider_employee_id,))
+            if outsider_department_id:
+                cursor.execute("DELETE FROM departments WHERE department_id=%s", (outsider_department_id,))
+            cleanup.commit()
+        except Exception:
+            cleanup.rollback()
+            raise
+        finally:
+            cursor.close()
+            cleanup.close()
 
 
 def test_category_hierarchy_and_audit_are_persisted(settings_admin):
