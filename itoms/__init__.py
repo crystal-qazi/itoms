@@ -144,6 +144,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                     "can_manage_system_settings": False,
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
+                    "can_read_audit": False,
                     "enabled_modules": {key: True for key in module_keys}}
         employee_id = getattr(g, "employee_id", None)
         if not employee_id:
@@ -151,6 +152,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                     "can_manage_system_settings": False,
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
+                    "can_read_audit": False,
                     "enabled_modules": {}}
         try:
             from itoms.services.authorization import has_permission
@@ -162,6 +164,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                 "can_manage_system_settings": has_permission(employee_id, "system.settings.manage"),
                 "can_manage_directory": has_permission(employee_id, "identity.directory.manage"),
                 "can_manage_role_permissions": has_permission(employee_id, "identity.roles.permissions.manage"),
+                "can_read_audit": has_permission(employee_id, "audit.read"),
                 "enabled_modules": {key: key in enabled for key in module_keys},
             }
         except Exception:
@@ -170,6 +173,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                     "can_manage_system_settings": False,
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
+                    "can_read_audit": False,
                     "enabled_modules": {}}
 
     @app.after_request
@@ -184,6 +188,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         return response
 
     from itoms.web.health import health_bp
+    from itoms.web.audit import audit_bp
     from itoms.web.auth import auth_bp
     from itoms.web.grafana import grafana_bp
     from itoms.web.incidents import incidents_bp
@@ -209,6 +214,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     from itoms.web.system_settings import system_settings_bp
     from itoms.web.backups import backups_bp
     app.register_blueprint(health_bp)
+    app.register_blueprint(audit_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(grafana_bp)
     app.register_blueprint(incidents_bp)
