@@ -2,9 +2,9 @@
 
 **Date:** 2026-12-03  
 **Implementation branch:** `feature/itoms-foundation`  
-**Implementation/test commit:** `05900a1b73896d68917c005440793f93f9e32eae`  
-**Latest feature-branch documentation commit at synchronization:** `cb1b2573dbbd2e8bfad8bf4e6d00877d8df63578`  
-**CI:** [47075416305](https://github.com/crystal-qazi/itoms/actions/runs/47075416305) — both required jobs passed.
+**Final test commit:** `38c52d3fa1487c62b298485a5926c332cf8ffae9`  
+**Latest feature-branch documentation commit at synchronization:** `b06e50d364a05e7c18ea00e1eef0b25a05022c6c`  
+**CI:** [47075966252](https://github.com/crystal-qazi/itoms/actions/runs/47075966252) — both required jobs passed.
 
 ## Scope and outcome
 
@@ -28,10 +28,10 @@ Implemented Phase B of the Product Remediation Roadmap: mobile off-canvas naviga
 
 CI run [47075416305](https://github.com/crystal-qazi/itoms/actions/runs/47075416305) passed on implementation/test commit `05900a1b73896d68917c005440793f93f9e32eae`:
 
-- Python: 336 passed, 97 skipped.
+- Python: 337 passed, 97 skipped.
 - MySQL 8.4 integration: 97 passed.
 - All 51 migrations applied twice idempotently.
-- Compileall passed.
+- Compileall passed. Regression coverage also verifies every static shell asset in the service-worker precache list is available.
 - pip-audit found no known vulnerabilities.
 - Bandit high-severity/high-confidence gate passed.
 
