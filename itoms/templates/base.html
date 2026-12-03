@@ -16,7 +16,14 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="app-frame">
   <header class="app-header">
-    <a class="brand" href="{{ url_for('auth.home') }}"><span class="brand-mark">I</span><span>ITOMS</span></a>
+    <div class="header-brand-group">
+      <a class="brand" href="{{ url_for('auth.home') }}"><span class="brand-mark">I</span><span>ITOMS</span></a>
+      <button class="btn btn-sm btn-outline-secondary mobile-nav-toggle" id="mobile-nav-toggle"
+              type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNavigation"
+              aria-controls="mobileNavigation" aria-expanded="false" aria-label="Open navigation">
+        <span aria-hidden="true">☰</span><span>Menu</span>
+      </button>
+    </div>
     <div class="header-actions">
       <button class="btn btn-sm btn-outline-secondary" id="theme-toggle" type="button" aria-label="Toggle theme">Toggle theme</button>
       <form method="post" action="{{ url_for('auth.logout') }}">
@@ -27,73 +34,25 @@
   </header>
   <div class="app-body">
     <aside class="app-sidebar" aria-label="Main navigation">
-      <div class="nav-section-label">WORKSPACE</div>
-      <a class="app-nav-link{{ ' active' if request.endpoint == 'auth.home' else '' }}" href="{{ url_for('auth.home') }}">Overview</a>
-      {% if enabled_modules.get('notifications', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('notifications.') else '' }}" href="{{ url_for('notifications.index') }}">Notifications</a>
-      {% endif %}
-      {% if enabled_modules.get('approvals', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('approvals.') else '' }}" href="{{ url_for('approvals.inbox') }}">Approval Inbox</a>
-      {% endif %}
-      <div class="nav-section-label mt-4">OPERATIONS</div>
-      {% if enabled_modules.get('incidents', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('incidents.') else '' }}" href="{{ url_for('incidents.index') }}">Helpdesk &amp; Incidents</a>
-      {% endif %}
-      {% if enabled_modules.get('service_requests', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('service_requests.') else '' }}" href="{{ url_for('service_requests.index') }}">Service Requests</a>
-      {% endif %}
-      {% if enabled_modules.get('problems', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('problems.') else '' }}" href="{{ url_for('problems.index') }}">Problem Management</a>
-      {% endif %}
-      {% if enabled_modules.get('engineering_tasks', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('engineering_tasks.') else '' }}" href="{{ url_for('engineering_tasks.index') }}">Engineering Tasks</a>
-      {% endif %}
-      {% if enabled_modules.get('service_inventory', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('service_inventory.') else '' }}" href="{{ url_for('service_inventory.index') }}">Service Inventory</a>
-      {% endif %}
-      {% if enabled_modules.get('projects', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('projects.') else '' }}" href="{{ url_for('projects.index') }}">Project Management</a>
-      {% endif %}
-      {% if enabled_modules.get('assets', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('assets.') else '' }}" href="{{ url_for('assets.index') }}">Assets &amp; Maintenance</a>
-      {% endif %}
-      {% if enabled_modules.get('operations', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('operations.') else '' }}" href="{{ url_for('operations.index') }}">Technical Operations</a>
-      {% endif %}
-      {% if enabled_modules.get('training', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('training.') else '' }}" href="{{ url_for('training.index') }}">IT Training</a>
-      {% endif %}
-      {% if enabled_modules.get('vendors', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('vendors.') else '' }}" href="{{ url_for('vendors.index') }}">Vendor Directory</a>
-      {% endif %}
-      {% if enabled_modules.get('reports', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('reports.') else '' }}" href="{{ url_for('reports.index') }}">Reporting</a>
-      {% endif %}
-      {% if enabled_modules.get('documents', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('documents.') else '' }}" href="{{ url_for('documents.index') }}">Documents</a>
-      {% endif %}
-      {% if enabled_modules.get('changes', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('changes.') else '' }}" href="{{ url_for('changes.index') }}">Change Management</a>
-      {% endif %}
-      {% if enabled_modules.get('releases', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('releases.') else '' }}" href="{{ url_for('releases.index') }}">Software Releases</a>
-      {% endif %}
-      {% if enabled_modules.get('sqa', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('sqa.') else '' }}" href="{{ url_for('sqa.index') }}">SQA Management</a>
-      {% endif %}
-      <div class="nav-section-label mt-4">ADMINISTRATION</div>
-      {% if can_manage_directory %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('directory_admin.') else '' }}" href="{{ url_for('directory_admin.index') }}">Employee Directory</a>{% endif %}
-      {% if can_manage_role_permissions %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('role_permissions.') else '' }}" href="{{ url_for('role_permissions.index') }}">Role Permissions</a>{% endif %}
-      {% if can_read_audit %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('audit.') else '' }}" href="{{ url_for('audit.index') }}">Audit Events</a>{% endif %}
-      {% if can_manage_system_settings %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('system_settings.') else '' }}" href="{{ url_for('system_settings.index') }}">System Settings</a>{% endif %}
-      {% if can_manage_backups or can_restore_backups %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('backups.') else '' }}" href="{{ url_for('backups.index') }}">Backup &amp; Recovery</a>{% endif %}
+      {% include "partials/app_navigation.html" %}
     </aside>
+
     <main id="main-content" class="app-main" tabindex="-1">
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% for category, message in messages %}<div class="alert alert-{{ category if category in ['success','warning','danger','info'] else 'info' }}" role="{{ 'alert' if category == 'danger' else 'status' }}" aria-live="{{ 'assertive' if category == 'danger' else 'polite' }}">{{ message }}</div>{% endfor %}
       {% endwith %}
       {% block content %}{% endblock %}
     </main>
+  </div>
+  <div class="offcanvas offcanvas-start mobile-navigation" tabindex="-1" id="mobileNavigation"
+       aria-labelledby="mobileNavigationLabel" data-bs-backdrop="true" data-bs-scroll="false">
+    <div class="offcanvas-header">
+      <h2 class="offcanvas-title" id="mobileNavigationLabel">ITOMS navigation</h2>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close navigation"></button>
+    </div>
+    <div class="offcanvas-body">
+      {% include "partials/app_navigation.html" %}
+    </div>
   </div>
   <footer class="app-footer"><span>ITOMS · Internal Operations Platform</span><span>Authorized access only</span></footer>
 </div>
