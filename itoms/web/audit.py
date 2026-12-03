@@ -1,8 +1,6 @@
 """Department-scoped audit event viewer and CSV export."""
 from __future__ import annotations
 
-import re
-
 from flask import Blueprint, abort, g, make_response, render_template, request, session
 
 from itoms.security.decorators import login_required
