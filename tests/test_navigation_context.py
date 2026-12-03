@@ -123,6 +123,7 @@ def test_active_navigation_follows_current_endpoint():
 def test_mobile_navigation_renders_accessible_offcanvas_and_shared_links():
     app = create_app(TestConfig)
     body = _render_base(app)
+    assert 'class="no-js"' in body
     assert 'id="mobile-nav-toggle"' in body
     assert 'aria-controls="mobileNavigation"' in body
     assert 'aria-expanded="false"' in body
