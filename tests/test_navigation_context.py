@@ -34,7 +34,7 @@ class RuntimeConfig(TestConfig):
 
 
 ADMIN_LINK_TEXTS = (
-    "Employee Directory", "Role Permissions", "System Settings", "Backup &amp; Recovery",
+    "Employee Directory", "Role Permissions", "System Settings", "Backup &amp; Recovery", "Audit Events",
 )
 
 
@@ -84,7 +84,7 @@ def test_admin_navigation_shown_for_authorized_actor(monkeypatch):
         permissions={
             "identity.directory.manage",
             "identity.roles.permissions.manage",
-            "system.settings.manage", "backup.manage",
+            "system.settings.manage", "backup.manage", "audit.read",
         },
     )
     for link in ADMIN_LINK_TEXTS:
