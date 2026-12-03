@@ -6,6 +6,17 @@
 
 Priorities: **P1** blocks real deployment or breaks a product promise · **P2** significant capability gap · **P3** polish.
 
+## Phase A implementation status — 2026-12-03
+
+- **Implemented on `feature/itoms-foundation`:** department-scoped audit viewer and CSV export, a real dependency health endpoint, truthful notification-rule support limited to Service Requests, and endpoint-aware sidebar active states.
+- **Security:** audit access requires the new `audit.read` permission and a department-scoped resource check; queries are constrained to the actor's department. Recognized secret fields in event details are redacted, and CSV formula-leading values are neutralized.
+- **Health contract:** `/health` probes MySQL with `SELECT 1`, checks document and backup storage directory availability/writability, and reports scanner configuration without exposing hosts, paths or credentials. Database/storage failures return HTTP 503; scanner readiness is reported as a component state.
+- **Notification rules:** System Settings now exposes configurable rules only for Service Requests, the sole module currently consuming them. Other modules retain their existing fixed routing. Existing unsupported rows are not shown as actionable configuration.
+- **SLA target policies:** target authoring/default seeding is not part of this Phase A implementation. The existing escalation page configures only post-deadline escalation thresholds; target policy administration remains a Phase D item. No manual database edits are part of the supported admin workflow.
+- **Verification status:** regression tests have been added/updated. Local test execution, MySQL migration application, browser verification and GitHub Actions are still pending; do not treat Phase A as accepted until those checks pass.
+
+---
+
 ---
 
 ## Phase A — Make the core honest and observable (P1)
