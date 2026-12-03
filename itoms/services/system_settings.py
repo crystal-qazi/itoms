@@ -118,6 +118,7 @@ def list_settings(*, actor_employee_id: int) -> dict[str, Any]:
                 ORDER BY w.module_key,w.workflow_name,fs.sort_order,ts.sort_order""",
             "notification_rules": """SELECT r.*,m.module_name
                 FROM system_notification_rules r JOIN system_modules m ON m.module_key=r.module_key
+                WHERE r.module_key='service_requests'
                 ORDER BY r.module_key,r.event_key,r.rule_key""",
             "approval_policies": """SELECT p.*,m.module_name,r.role_name AS approver_role_name
                 FROM system_approval_policies p
@@ -481,6 +482,11 @@ def create_notification_rule(*, actor_employee_id: int, rule_key: str, module_ke
                              recipient_reference: str | None, channel: str) -> int:
     key = _identifier(rule_key, "Rule key", 100)
     module = _identifier(module_key, "Module key")
+    if module != "service_requests":
+        raise SystemSettingsError(
+            "Configurable notification rules are currently supported only for Service Requests. "
+            "Other modules use their existing fixed notification routing."
+        )
     event = _identifier(event_key, "Event key", 120)
     recipient = _text(recipient_type, "Recipient type", 20).upper()
     channel = _text(channel, "Channel", 20).upper()
