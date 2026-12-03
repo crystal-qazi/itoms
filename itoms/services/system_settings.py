@@ -544,11 +544,15 @@ def set_notification_rule_enabled(*, actor_employee_id: int, rule_id: int, is_en
     conn, cur = _transaction()
     try:
         _authorized(cur, actor_employee_id)
-        cur.execute("SELECT rule_key,is_enabled FROM system_notification_rules WHERE rule_id=%s FOR UPDATE",
+        cur.execute("SELECT module_key,rule_key,is_enabled FROM system_notification_rules WHERE rule_id=%s FOR UPDATE",
                     (rule_id,))
         row = cur.fetchone()
         if not row:
             raise SystemSettingsError("Notification rule does not exist.")
+        if row["module_key"] != "service_requests":
+            raise SystemSettingsError(
+                "This rule belongs to a module whose configurable notification routing is not yet supported."
+            )
         changed = bool(row["is_enabled"]) != is_enabled
         if changed:
             cur.execute("UPDATE system_notification_rules SET is_enabled=%s,updated_by=%s WHERE rule_id=%s",
@@ -647,6 +651,8 @@ def get_notification_rules(*, module_key: str, event_key: str) -> list[dict[str,
     """Return enabled routing rules for module integrations to consume."""
     module = _identifier(module_key, "Module key")
     event = _identifier(event_key, "Event key", 120)
+    if module != "service_requests":
+        return []
     conn, cur = _transaction()
     try:
         cur.execute(
