@@ -64,3 +64,45 @@ def test_disabled_modules_are_not_searched():
     assert result["total"] == 0
     for service in (requests,incidents,changes,releases,problems,documents):
         service.assert_not_called()
+
+
+def test_search_without_directory_permission_returns_no_employees():
+    directory_rows=[{"employee_id":9,"employee_code":"EMP-9","full_name":"Sam Nurse",
+                     "email":"sam@example.test"}]
+    with (
+        patch("itoms.services.global_search.list_requests",return_value=[]),
+        patch("itoms.services.global_search.list_incidents",return_value=[]),
+        patch("itoms.services.global_search.list_changes",return_value=[]),
+        patch("itoms.services.global_search.list_releases",return_value=[]),
+        patch("itoms.services.global_search.list_problems",return_value=[]),
+        patch("itoms.services.global_search.list_documents",return_value=[]),
+        patch("itoms.services.global_search.has_permission",return_value=False),
+        patch("itoms.services.global_search.list_directory") as directory,
+    ):
+        result=search_all(actor_employee_id=1,query="nurse")
+    directory.assert_not_called()
+    assert result["results"]["employees"] == []
+
+
+def test_search_with_directory_permission_matches_identity_fields_only():
+    directory_rows=[
+        {"employee_id":9,"employee_code":"EMP-9","full_name":"Sam Nurse",
+         "email":"sam@example.test","notes":"private clinical note"},
+        {"employee_id":10,"employee_code":"EMP-10","full_name":"Ravi Tech",
+         "email":"ravi@example.test","notes":"Nurse unit coverage note"},
+    ]
+    with (
+        patch("itoms.services.global_search.list_requests",return_value=[]),
+        patch("itoms.services.global_search.list_incidents",return_value=[]),
+        patch("itoms.services.global_search.list_changes",return_value=[]),
+        patch("itoms.services.global_search.list_releases",return_value=[]),
+        patch("itoms.services.global_search.list_problems",return_value=[]),
+        patch("itoms.services.global_search.list_documents",return_value=[]),
+        patch("itoms.services.global_search.has_permission",return_value=True),
+        patch("itoms.services.global_search.list_directory",
+              return_value={"employees":directory_rows}),
+    ):
+        result=search_all(actor_employee_id=1,query="nurse")
+    employees=result["results"]["employees"]
+    assert [item["title"] for item in employees] == ["Sam Nurse"]
+    assert "private clinical note" not in repr(employees)

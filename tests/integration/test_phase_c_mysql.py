@@ -95,6 +95,9 @@ def phase_c_scope_fixture():
             (manager_id, team_a),
         )
 
+        # Both titles embed the contiguous query term "Phase C {suffix}", so the
+        # hidden ticket is textually matchable and only team-scoped permissions
+        # may exclude it. Keep that exact substring in both titles.
         cursor.execute(
             """INSERT INTO incident_tickets
                (ticket_number,title,description,requester_employee_id,assigned_team_id,
@@ -102,7 +105,7 @@ def phase_c_scope_fixture():
                VALUES (%s,%s,%s,%s,%s,'OPEN','HIGH',
                        DATE_SUB(UTC_TIMESTAMP(),INTERVAL 20 MINUTE),
                        DATE_SUB(UTC_TIMESTAMP(),INTERVAL 10 MINUTE))""",
-            (f"INC-PC-A-{suffix}", f"Phase C visible incident {suffix}",
+            (f"INC-PC-A-{suffix}", f"Phase C {suffix} visible incident",
              "Synthetic integration record", requester_a, team_a),
         )
         visible_ticket_id = int(cursor.lastrowid)
@@ -111,7 +114,7 @@ def phase_c_scope_fixture():
                (ticket_number,title,description,requester_employee_id,assigned_team_id,
                 status,priority)
                VALUES (%s,%s,%s,%s,%s,'OPEN','HIGH')""",
-            (f"INC-PC-B-{suffix}", f"Phase C hidden incident {suffix}",
+            (f"INC-PC-B-{suffix}", f"Phase C {suffix} hidden incident",
              "Synthetic integration record", requester_b, team_b),
         )
         hidden_ticket_id = int(cursor.lastrowid)
@@ -159,14 +162,22 @@ def phase_c_scope_fixture():
             f"DELETE FROM employee_role_assignments WHERE employee_id IN ({employee_marks})",
             tuple(data["employee_ids"]),
         )
-        cursor.execute(
-            "DELETE FROM role_permissions WHERE role_id=%s",
-            (data["role_id"],),
-        )
-        cursor.execute(
-            "DELETE FROM application_roles WHERE role_id=%s",
-            (data["role_id"],),
-        )
+        if data.get("request_ids"):
+            request_marks = ",".join(["%s"] * len(data["request_ids"]))
+            cursor.execute(
+                f"DELETE FROM service_requests WHERE request_id IN ({request_marks})",
+                tuple(data["request_ids"]),
+            )
+        role_ids = [data["role_id"], *data.get("extra_role_ids", [])]
+        for extra_role in role_ids:
+            cursor.execute(
+                "DELETE FROM role_permissions WHERE role_id=%s",
+                (extra_role,),
+            )
+            cursor.execute(
+                "DELETE FROM application_roles WHERE role_id=%s",
+                (extra_role,),
+            )
         cursor.execute(
             f"DELETE FROM employee_team_memberships WHERE employee_id IN ({employee_marks})",
             tuple(data["employee_ids"]),
@@ -213,7 +224,7 @@ def test_manager_dashboard_and_global_search_are_team_scoped(phase_c_scope_fixtu
     )
     incidents = results["results"]["incidents"]
     assert len(incidents) == 1
-    assert incidents[0]["title"] == f"Phase C visible incident {data['suffix']}"
+    assert incidents[0]["title"] == f"Phase C {data['suffix']} visible incident"
     assert str(data["ticket_ids"][1]) not in repr(incidents)
 
 
@@ -254,3 +265,154 @@ def test_global_search_stops_returning_team_records_after_permission_revocation(
         enabled_modules={"incidents"},
     )
     assert after["total"] == 0
+
+
+def test_service_request_read_is_a_separate_grant_for_managers(phase_c_scope_fixture):
+    """Incident access alone must not expose Service Request metrics or search."""
+    from itoms.db.connection import get_connection
+    from itoms.services.dashboard import get_role_aware_dashboard
+    from itoms.services.global_search import search_all
+
+    data = phase_c_scope_fixture
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        # Seed an on-hold request inside the manager's team scope.
+        cursor.execute(
+            """INSERT INTO service_requests
+               (request_number,title,description,requester_employee_id,
+                assigned_team_id,priority,status,created_by)
+               VALUES (%s,%s,%s,%s,%s,'HIGH','ON_HOLD',%s)""",
+            (f"SR-PC-{data['suffix']}", f"Phase C {data['suffix']} on-hold request",
+             "Synthetic integration record", data["employee_ids"][1],
+             data["team_ids"][0], data["employee_ids"][1]),
+        )
+        data["request_ids"] = [int(cursor.lastrowid)]
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()
+
+    before = get_role_aware_dashboard(employee_id=data["manager_id"])
+    assert before["dashboard_type"] == "manager"
+    assert before["metrics"]["requests_on_hold"] == 1
+
+    sr_query = f"{data['suffix']} on-hold request"
+    incident_query = f"{data['suffix']} visible incident"
+    # Pre-revocation sanity: both records are textually findable while the
+    # grant exists, so the post-revocation result proves permission filtering.
+    sr_before = search_all(
+        actor_employee_id=data["manager_id"],
+        query=sr_query,
+        enabled_modules={"service_requests"},
+    )
+    assert [item["subtitle"] for item in sr_before["results"]["service_requests"]] == \
+        [f"SR-PC-{data['suffix']}"]
+    incident_before = search_all(
+        actor_employee_id=data["manager_id"],
+        query=incident_query,
+        enabled_modules={"incidents"},
+    )
+    assert [item["title"] for item in incident_before["results"]["incidents"]] == \
+        [f"Phase C {data['suffix']} visible incident"]
+
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """DELETE rp FROM role_permissions rp
+               JOIN permissions p ON p.permission_id=rp.permission_id
+               WHERE rp.role_id=%s AND p.permission_key='service_request.read'""",
+            (data["role_id"],),
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()
+
+    dashboard = get_role_aware_dashboard(employee_id=data["manager_id"])
+    assert dashboard["dashboard_type"] == "manager"
+    assert dashboard["metrics"]["open_incidents"] == 1
+    assert dashboard["metrics"]["requests_on_hold"] == 0
+    assert dashboard["assignment_load"] == []
+
+    sr_search = search_all(
+        actor_employee_id=data["manager_id"],
+        query=sr_query,
+        enabled_modules={"service_requests"},
+    )
+    assert sr_search["results"]["service_requests"] == []
+
+    incident_search = search_all(
+        actor_employee_id=data["manager_id"],
+        query=incident_query,
+        enabled_modules={"incidents"},
+    )
+    assert [item["title"] for item in incident_search["results"]["incidents"]] == \
+        [f"Phase C {data['suffix']} visible incident"]
+
+
+def test_department_admin_dashboard_is_department_scoped(phase_c_scope_fixture):
+    """Department administrators get department counters only, never platform totals."""
+    from itoms.db.connection import get_connection
+    from itoms.services.dashboard import get_role_aware_dashboard
+
+    data = phase_c_scope_fixture
+    department_a, department_b = data["department_ids"]
+    connection = get_connection()
+    cursor = connection.cursor()
+    try:
+        cursor.execute(
+            """INSERT INTO employees (employee_code,full_name,department_id,is_active)
+               VALUES (%s,%s,%s,TRUE)""",
+            (f"PC-{data['suffix']}-admin", "Phase C department admin", department_a),
+        )
+        admin_id = int(cursor.lastrowid)
+        data["employee_ids"].append(admin_id)
+        cursor.execute(
+            "INSERT INTO application_roles (role_name,description) VALUES (%s,%s)",
+            (f"Phase C Dept Admin {data['suffix']}", "Temporary department admin role"),
+        )
+        admin_role_id = int(cursor.lastrowid)
+        data["extra_role_ids"] = [admin_role_id]
+        for permission_key in ("system.settings.manage", "identity.roles.permissions.manage"):
+            cursor.execute(
+                "SELECT permission_id FROM permissions WHERE permission_key=%s",
+                (permission_key,),
+            )
+            permission = cursor.fetchone()
+            assert permission, f"{permission_key} must be seeded by migrations"
+            cursor.execute(
+                "INSERT INTO role_permissions (role_id,permission_id) VALUES (%s,%s)",
+                (admin_role_id, permission[0]),
+            )
+        cursor.execute(
+            """INSERT INTO employee_role_assignments
+               (employee_id,role_id,scope_type,scope_reference,is_active)
+               VALUES (%s,%s,'DEPARTMENT',%s,TRUE)""",
+            (admin_id, admin_role_id, str(department_a)),
+        )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        cursor.close()
+        connection.close()
+
+    dashboard = get_role_aware_dashboard(employee_id=admin_id)
+    assert dashboard["dashboard_type"] == "admin"
+    metrics = dashboard["metrics"]
+    # The only incident in department A is the visible ticket; the department B
+    # ticket must never be counted, proving cross-department exclusion.
+    assert metrics["open_incidents"] == 1
+    assert int(metrics["active_requests"]) == 0
+    assert int(metrics["active_changes"]) == 0
+    assert int(metrics["active_problems"]) == 0
+    assert "pending_notifications" in metrics and "dead_notifications" in metrics

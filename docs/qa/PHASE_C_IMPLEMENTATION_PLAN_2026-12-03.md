@@ -3,7 +3,7 @@
 **Date:** 2026-12-03  
 **Implementation branch:** `feature/phase-c-dashboards-search`  
 **Base:** `b06e50d364a05e7c18ea00e1eef0b25a05022c6c` (`feature/itoms-foundation`)  
-**Status:** In progress — initial implementation committed; CI passes; additional scoped integration and browser acceptance remain open
+**Status:** In progress — dashboard dict-cursor and search fixture CI failures fixed (see "CI failure diagnosis and fixes"); CI green pending final run; role-based browser acceptance remains open
 
 ## Scope
 
@@ -86,3 +86,32 @@ The initial administrator bootstrap creates a DEPARTMENT-scoped role (`bootstrap
 - Python CI on `1a4470512046cd2e98acc299c7abf0b77a4b32a5`: 350 passed, 97 skipped; compile and dependency/security gates passed. Follow-up CI on `412b248873ed986e7efb0e1261026bd52f70c813` is pending.
 - MySQL 8.4 CI: all migrations applied twice idempotently; 97 integration tests passed. CI run: [47096026849](https://github.com/crystal-qazi/itoms/actions/runs/47096026849).
 - Still open: Phase C-specific MySQL authorization/search integration tests, role-based live browser acceptance, search coverage/performance validation against larger datasets, and final accessibility/responsive review. Phase B browser/PWA acceptance remains separate.
+
+## CI failure diagnosis and fixes — 2026-12-03
+
+Failed run: [47097590313](https://github.com/crystal-qazi/itoms/actions/runs/47097590313) on `dbb2800` (python-quality passed; mysql-migrations step failed both Phase C tests). Both failures were reproduced locally against the isolated `itoms_qa_assessment` MySQL 8.4 schema before any change.
+
+### Failure A — `KeyError: 0` in `itoms/services/dashboard.py::_count`
+
+- **Root cause:** the manager dashboard opens a `dictionary=True` cursor, so `fetchone()` returns a mapping row. `_count` read `row[0]`, which raises `KeyError: 0` on `CMySQLCursorDict`. The unit tests mocked at function level and never reached the SQL path, so only the MySQL CI job exposed it.
+- **Fix:** every aggregate passed to `_count` now carries an explicit `AS total` alias; `_count` accepts Mapping or positional rows, reads the aliased column, and raises `LookupError`/`ValueError` instead of masking malformed results. The single positional read in `_admin` was hardened the same way. No query semantics, scopes or permissions changed.
+- **Regression coverage:** five new unit tests (dict row, tuple row, no-row/NULL zero, malformed row not masked, full `_manager` flow through a scripted dictionary cursor, and service-request queries skipped when `service_request.read` is absent).
+
+### Failure B — pre-revocation global search returned 0
+
+- **Root cause:** test-fixture defect, not an authorization or search bug. The fixture title was `Phase C visible incident {suffix}` while the test queried `Phase C {suffix}` — a non-contiguous substring that no correct `LIKE`/metadata matcher can return. The search never saw a textual candidate, so the pre-revocation assertion failed.
+- **Fix (test only):** both incident titles now embed the contiguous query term (`Phase C {suffix} visible incident` / `Phase C {suffix} hidden incident`). The hidden ticket is textually matchable but lives in another team, so the surviving `before == 1` / `after == 0` assertions prove permission filtering rather than text luck. Assertions were kept or strengthened, never weakened.
+- **Regression coverage:** the two original integration tests now prove team scoping and revocation; a new integration test proves the separate `service_request.read` grant (SR visible before revocation, dashboard metric and search empty after) and a new department-admin integration test proves cross-department exclusion for admin counters. The shared fixture teardown was extended for extra roles and seeded requests.
+
+### Validation results (local, isolated `itoms_qa_assessment` schema)
+
+- Phase C integration file: 4 passed (2 originally failing tests plus 2 new scope tests).
+- Full MySQL integration suite: **98 passed, 1 failed, 2 skipped**. The single failure is the known timing-flake `test_eight_concurrent_outbox_claimers_receive_disjoint_batches` (7 of 8 standalone reruns passed; unchanged from the 2026-12-03 product-reality audit finding; unrelated to Phase C).
+- Full non-integration suite: **359 passed**. `python -m compileall` clean. Bandit: **0 High** (21 Medium are the pre-existing B608 placeholder-marker pattern — all values remain parameterized; 6 Low). pip-audit: no known vulnerabilities.
+- HTTP render smoke (isolated QA schema, development bypass identities; server-rendered HTML checks, not assistive-technology browser acceptance): staff identity renders the personal overview; a TEAM-scoped identity renders the manager overview with all five indicators; a DEPARTMENT admin renders the department overview; `/search?q=PACS` returns cross-module authorized results with working `/incidents/<id>` links; sub-2-character queries show the validation message; the header search form is present.
+
+### Remaining limitations
+
+- Search candidate windows remain bounded per module (incidents 100, requests/changes/releases 200, documents/problems 500) by the underlying list services; on very large datasets older matches beyond the window may be omitted. The UI states that result groups can be truncated (`has_more_possible` hint).
+- `ITOMS-DocumentStorage/` appears as untracked generated data when document integration tests run without an explicit storage-root override; it is intentionally not committed.
+- Phase C role-based assistive-technology browser acceptance and Phase B browser/PWA acceptance remain open acceptance items; the checks above are HTTP-level render evidence.

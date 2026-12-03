@@ -1,14 +1,29 @@
 """Role-aware dashboards with department and team scope enforced in SQL."""
+from collections.abc import Mapping
+
 from itoms.db.connection import get_connection
 from itoms.services.authorization import ResourceContext, has_permission
 from itoms.services.incidents import list_accessible_incident_teams
 from itoms.services.service_requests import get_personal_dashboard_summary
 
 
-def _count(cur, sql, params):
+def _count(cur, sql, params, column="total"):
+    """Read a single aliased aggregate, supporting dict and positional cursors.
+
+    Dict cursors (mysql.connector CMySQLCursorDict) return mapping rows; the
+    aliased column is the stable contract. Malformed results are not masked.
+    """
     cur.execute(sql, params)
     row = cur.fetchone()
-    return int((row[0] if row else 0) or 0)
+    if row is None:
+        return 0
+    if isinstance(row, Mapping):
+        if column not in row:
+            raise LookupError(f"Aggregate query did not return the aliased column '{column}'.")
+        value = row[column]
+    else:
+        value = row[0]
+    return int(value or 0)
 
 
 def _admin(actor_employee_id):
@@ -16,10 +31,16 @@ def _admin(actor_employee_id):
     conn = get_connection()
     cur = conn.cursor()
     try:
-        cur.execute("SELECT department_id FROM employees WHERE employee_id=%s AND is_active=TRUE",
+        cur.execute("SELECT department_id AS department_id FROM employees "
+                    "WHERE employee_id=%s AND is_active=TRUE",
                     (actor_employee_id,))
         actor = cur.fetchone()
-        department_id = actor[0] if actor else None
+        if actor is None:
+            department_id = None
+        elif isinstance(actor, Mapping):
+            department_id = actor["department_id"]
+        else:
+            department_id = actor[0]
     finally:
         cur.close()
         conn.close()
@@ -88,10 +109,10 @@ def _manager(actor_employee_id):
     cur=conn.cursor(dictionary=True)
     try:
         inc_params=tuple(incident_team_ids)
-        open_incidents=_count(cur,f"""SELECT COUNT(*) FROM incident_tickets
+        open_incidents=_count(cur,f"""SELECT COUNT(*) AS total FROM incident_tickets
           WHERE assigned_team_id IN ({inc_marks})
           AND status NOT IN ('CLOSED','CANCELLED')""",inc_params)
-        breaches=_count(cur,f"""SELECT COUNT(*) FROM incident_tickets
+        breaches=_count(cur,f"""SELECT COUNT(*) AS total FROM incident_tickets
           WHERE assigned_team_id IN ({inc_marks})
           AND status NOT IN ('CLOSED','CANCELLED')
           AND ((first_responded_at IS NULL AND first_response_due_at<UTC_TIMESTAMP())
@@ -100,7 +121,7 @@ def _manager(actor_employee_id):
         load=[]
         if request_team_ids:
             req_params=tuple(request_team_ids)
-            on_hold=_count(cur,f"""SELECT COUNT(*) FROM service_requests
+            on_hold=_count(cur,f"""SELECT COUNT(*) AS total FROM service_requests
               WHERE assigned_team_id IN ({req_marks}) AND status='ON_HOLD'""",req_params)
             cur.execute(f"""SELECT r.assigned_employee_id,COALESCE(e.full_name,'Unassigned') AS agent_name,
               COUNT(*) AS active_count FROM service_requests r
