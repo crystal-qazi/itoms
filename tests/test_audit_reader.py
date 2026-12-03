@@ -27,7 +27,7 @@ class FakeCursor:
             "target_id": "8",
             "outcome": "DENIED",
             "request_id": "req-19",
-            "details": '{"username":"demo","password":"do-not-show","nested":{"api_key":"hidden"}}',
+            "details": '{"username":"demo","password":"do-not-show","private_key":"private","credentials":"credential","nested":{"api_key":"hidden"}}',
             "occurred_at": "2026-12-03 09:00:00",
         }]
 
@@ -76,6 +76,8 @@ def test_audit_reader_scopes_to_department_and_redacts_sensitive_details(monkeyp
     assert "e.outcome=%s" in query
     assert params[0] == 7
     assert events[0]["details"]["password"] == "[REDACTED]"
+    assert events[0]["details"]["private_key"] == "[REDACTED]"
+    assert events[0]["details"]["credentials"] == "[REDACTED]"
     assert events[0]["details"]["nested"]["api_key"] == "[REDACTED]"
     assert events[0]["details"]["username"] == "demo"
 
