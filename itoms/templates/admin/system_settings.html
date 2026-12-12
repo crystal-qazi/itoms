@@ -10,6 +10,48 @@
   <span class="status-pill"><span></span> Administrative configuration</span>
 </div>
 
+<section class="panel-card mt-4" aria-labelledby="settings-start-title">
+  <div class="panel-heading">
+    <h2 id="settings-start-title">Start here: how administration works</h2>
+    <p>Use these controls to configure the existing ITOMS modules. Settings do not create a new module or replace its operational records. Changes take effect only in the modules identified below.</p>
+  </div>
+  <div class="row g-3">
+    <div class="col-12 col-lg-4">
+      <div class="h-100 border rounded-3 p-3">
+        <span class="badge text-bg-primary mb-2">1 · Foundation</span>
+        <h3 class="h6">Enable the right modules</h3>
+        <p class="small text-secondary mb-2">Turn operational modules on or off. Disabling a module hides its navigation and blocks its mapped pages; it does not delete records.</p>
+        <a href="#modules">Go to Modules</a>
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <div class="h-100 border rounded-3 p-3">
+        <span class="badge text-bg-primary mb-2">2 · Standardize</span>
+        <h3 class="h6">Set up categories and workflows</h3>
+        <p class="small text-secondary mb-2">Create module-specific categories, statuses and allowed transitions. A workflow affects a module only when that module has a runtime integration.</p>
+        <a href="#categories">Categories</a><span class="text-secondary mx-2">·</span><a href="#workflows">Workflows</a>
+      </div>
+    </div>
+    <div class="col-12 col-lg-4">
+      <div class="h-100 border rounded-3 p-3">
+        <span class="badge text-bg-primary mb-2">3 · Govern</span>
+        <h3 class="h6">Configure communication and approvals</h3>
+        <p class="small text-secondary mb-2">Set supported notification routing and Change/Release approval policies. Email still depends on approved SMTP and the notification worker.</p>
+        <a href="#notifications">Notifications</a><span class="text-secondary mx-2">·</span><a href="#approvals">Approvals</a>
+      </div>
+    </div>
+  </div>
+  <div class="mt-3 p-3 rounded-3 bg-body-tertiary">
+    <strong class="d-block mb-1">Important scope notes</strong>
+    <ul class="small mb-0">
+      <li>Role grants are managed separately in <a href="{{ url_for('role_permissions.index') }}">Role Permissions</a>; hiding a menu item is not the security boundary.</li>
+      <li>Configurable notification rules currently apply to Service Requests only.</li>
+      <li>Approval policies currently apply to Change and Release requests only.</li>
+      <li>Always test a configuration change with the intended employee role before using it operationally.</li>
+    </ul>
+  </div>
+</section>
+
 <nav class="settings-section-nav mt-4" aria-label="System settings sections">
   <a href="#modules">Modules</a><a href="#categories">Categories</a><a href="#workflows">Workflows</a>
   <a href="#notifications">Notifications</a><a href="#approvals">Approvals</a><a href="#permissions">Permissions</a>
