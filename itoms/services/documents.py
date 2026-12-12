@@ -1384,7 +1384,7 @@ def list_ticket_document_links(
     cur = conn.cursor(dictionary=True)
     try:
         cur.execute(
-            """SELECT l.link_id, f.file_id, f.original_filename, f.file_size_bytes,
+            """SELECT l.link_id, l.ticket_type, f.file_id, f.original_filename, f.file_size_bytes,
                       f.classification, f.scan_status, f.lifecycle_status,
                       l.attached_by, l.attached_at
                FROM ticket_document_links l
