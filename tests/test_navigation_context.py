@@ -84,7 +84,7 @@ def test_admin_navigation_shown_for_authorized_actor(monkeypatch):
         permissions={
             "identity.directory.manage",
             "identity.roles.permissions.manage",
-            "system.settings.manage", "backup.manage", "audit.read",
+            "system.settings.manage", "backup.manage", "audit.read", "incident.sla.manage",
         },
     )
     for link in ADMIN_LINK_TEXTS:
@@ -143,3 +143,29 @@ def test_csp_allows_vendored_bootstrap_data_images():
     assert "img-src 'self' data:" in policy
     assert "object-src 'none'" in policy
     assert "frame-ancestors 'none'" in policy
+
+
+def test_sla_navigation_is_visible_only_to_sla_managers(monkeypatch):
+    app = create_app(RuntimeConfig)
+    authorized = _render_base(app, monkeypatch, permissions={"incident.sla.manage"})
+    assert "SLA Targets" in authorized
+    assert "Escalation Rules" in authorized
+    denied = _render_base(app, monkeypatch, permissions=set())
+    assert "SLA Targets" not in denied
+    assert "Escalation Rules" not in denied
+
+
+def test_domain_navigation_groups_and_active_expansion_render():
+    app = create_app(TestConfig)
+    report_rule = next(rule for rule in app.url_map.iter_rules() if rule.endpoint == "reports.index")
+    with app.test_request_context("/reports/"):
+        request.url_rule = report_rule
+        g.employee_id = 10
+        body = render_template("base.html", csrf_token_value="token")
+    assert "SERVICE DESK" in body
+    assert "IT OPERATIONS" in body
+    assert "DELIVERY &amp; ENGINEERING" in body
+    assert "KNOWLEDGE &amp; INSIGHT" in body
+    assert "System Administration" in body
+    assert 'class="app-nav-link active" href="/reports/"' in body
+    assert body.count("<details class=\"app-nav-group\"") == 10
