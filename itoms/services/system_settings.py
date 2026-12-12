@@ -12,7 +12,7 @@ class SystemSettingsError(ValueError):
 
 
 MODULE_KEYS = {
-    "incidents", "service_requests", "problems", "engineering_tasks",
+    "incidents", "complaints", "service_requests", "problems", "engineering_tasks",
     "service_inventory", "projects", "assets", "operations", "training",
     "vendors", "reports", "documents", "changes", "releases", "sqa",
     "notifications", "approvals",
