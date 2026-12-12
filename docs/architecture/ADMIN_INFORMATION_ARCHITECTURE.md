@@ -100,17 +100,21 @@ Each domain landing page should consistently provide:
 - Empty states that explain how to start and why a user may not see records.
 - Contextual configuration links only for administrators with the relevant permission.
 
-## Delivery plan
+## Integrated delivery acceptance
 
-**Stage 1 — Navigation and orientation:** grouped domain menu, active group expansion, clear domain labels, permission-gated administration entries and desktop/mobile parity.
+The user requested one integrated delivery rather than phased releases. The target is one coherent ITOMS experience in which all existing domains retain their own source-of-truth records and share consistent navigation, permission enforcement, audit, notifications and managed documents where supported.
 
-**Stage 2 — Admin orientation:** make System Settings easier to understand with a domain/module selector and clear sections for Modules, Categories, Workflows, Notifications and Approval Policies. Preserve current route and schema; no destructive conversion.
+The integrated delivery is accepted only when:
+- Domain main menus and submenus lead to real, permission-checked pages; System Settings explains module-specific configuration and its actual runtime effect.
+- Helpdesk Complaints is a distinct employee-facing case. Authorized employees can submit and track their own cases; staff-only notes and audit data remain private.
+- Complaints support multiple linked Incidents and Service Requests. Existing links are scope-checked and audited; creating new linked work must be atomic with the link operation.
+- Assignment, status transitions, public replies, internal notes, SLA progress, resolution and closure follow the approved permissions and transition rules.
+- Complaint attachments use the managed-document storage, ACL, scan and retention pipeline; no parallel upload store is created.
+- Notifications, SLA targets/escalations and linked-record progress are integrated with existing workers and policies, without claiming a worker-backed behavior until its scheduler is configured.
+- Every domain page explains purpose, ownership, state, next action and related records. No menu entry advertises a capability that is not implemented.
+- Automated unit/MySQL integration tests, migration idempotency, permission-boundary tests, concurrency checks, security scans, and manual browser/responsive/accessibility acceptance pass as a single release gate.
 
-**Stage 3 — Helpdesk workflow completion:** introduce a distinct complaint case aggregate while reusing existing Incident and Service Request records as linked work. Add complaint-to-Incident and complaint-to-Service-Request many-to-many links with authorization, transactionality, audit and tests. Implement complaint intake, requester-safe timeline/comments, assignment visibility, SLA progress and resolution/closure details without exposing staff-only notes or audit data.
-
-**Stage 4 — Domain landing pages:** progressively improve each domain's dashboard, queue filters, help text, ownership cues and next-action guidance. Do not fabricate aggregate metrics or expose out-of-scope records.
-
-**Stage 5 — Acceptance:** permission-separated journeys (requester, agent, team manager, administrator), keyboard-only and screen-reader review, responsive desktop/mobile, MySQL integration and authorization/concurrency tests, migration idempotency and full CI.
+Do not label the overall product complete until all criteria above are verified together. Existing domain modules should be improved in place; do not create duplicate modules or parallel data stores.
 
 ## Explicitly not claimed
 
