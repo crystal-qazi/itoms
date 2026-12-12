@@ -741,3 +741,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Verification: GitHub compare confirms `dev` contains all commits from foundation, Phase C and Phase D. Fetched files confirm the Helpdesk Complaints label, MySQL 8.4-compatible migration 054 and CI branch filters are present. No CI run was returned for the `dev` workflow update, so CI is not claimed as passing.
 - `deployment/hatchable-preview` was deliberately excluded: it is the separate personal/private Hatchable preview, not the canonical Flask/MySQL working application. `main` was not merged into `dev` and remains project-memory-only.
 - No branches were deleted. User intends to perform branch cleanup; retain `main` and `dev` and only delete old feature branches after their contents are no longer needed.
+
+
+## 2026-12-12 — Domain navigation and workflow blueprint
+
+- User requested a clear domain-based Admin Panel with main menus and submenus, plus understandable operational workflows. Confirmed Helpdesk decisions include permission-gated complaint creation, requester-safe tracking, private internal notes, and multiple Incident/Service Request links.
+- On `dev`, grouped the existing navigation into Workspace, Service Desk, IT Operations, Delivery & Engineering, Knowledge & Insight, and Administration. Existing destinations/module checks were preserved; System Administration links remain permission-gated. Added SLA Targets and Escalation Rules only for users with `incident.sla.manage`.
+- Added native disclosure-group styling, navigation regression tests and `docs/architecture/ADMIN_INFORMATION_ARCHITECTURE.md` with domain menu taxonomy, Helpdesk lifecycle, workflows for existing domains, page UX contract and staged delivery plan.
+- Verification: changed files were fetched back from GitHub and inspected. Tests were added but not executed; no CI or browser acceptance is claimed. No new complaint-linking schema or workflow implementation was included in this navigation task.
+- Focused record: [ADMIN_NAVIGATION_WORKFLOW_2026-12-12.md](./ADMIN_NAVIGATION_WORKFLOW_2026-12-12.md). Dev commits: `2b0253c`, `be4a94b`, `b7bbf72`, `f7a5355`, `315d064`.
