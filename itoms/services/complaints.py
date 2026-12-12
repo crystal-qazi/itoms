@@ -168,8 +168,8 @@ def assign_complaint(*,actor_employee_id,complaint_id,assigned_team_id,assigned_
   cur.execute("SELECT department_id FROM teams WHERE team_id=%s AND is_active=TRUE",(assigned_team_id,)); team=cur.fetchone()
   if not team: raise ComplaintError("Selected team is inactive or unavailable.")
   new=ResourceContext(owner_employee_id=old.owner_employee_id,team_id=assigned_team_id,department_id=team[0])
-  if not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",old,lock_employee_ids=[old.owner_employee_id]) or not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",new,lock_employee_ids=[old.owner_employee_id]):
-   raise ComplaintError("Not authorized to assign this complaint to the selected team.")
+  if not has_permission_in_transaction(cur,actor_employee_id,"complaint.update",old,lock_employee_ids=[old.owner_employee_id]) or not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",new,lock_employee_ids=[old.owner_employee_id]):
+   raise ComplaintError("Not authorized to update this complaint or assign it to the selected team.")
   cur.execute("SELECT department_id,is_active FROM teams WHERE team_id=%s FOR UPDATE",(assigned_team_id,)); locked_team=cur.fetchone()
   if not locked_team or not locked_team[1] or locked_team[0]!=team[0]: raise ComplaintError("Selected team changed; retry assignment.")
   if assigned_employee_id is not None:
