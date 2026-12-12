@@ -14,7 +14,7 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.fixture()
-def ticket_doc_fixture():
+def ticket_doc_fixture(tmp_path):
     """Seed a department, employee with document + incident permissions, and a document."""
     from itoms import create_app
     from itoms.config import Config
@@ -28,6 +28,7 @@ def ticket_doc_fixture():
         DB_NAME = os.environ["ITOMS_DB_NAME"]
         DB_USER = os.environ["ITOMS_DB_USER"]
         DB_PASSWORD = os.environ["ITOMS_DB_PASSWORD"]
+        DOCUMENT_STORAGE_ROOT = str(tmp_path / "managed-documents")
 
     app = create_app(MySQLTestConfig)
     context = app.app_context()
