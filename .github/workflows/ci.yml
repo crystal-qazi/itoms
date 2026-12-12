@@ -1,9 +1,9 @@
 name: ITOMS CI
 on:
   push:
-    branches: [main, development, "feature/**"]
+    branches: [main, dev, development, "feature/**"]
   pull_request:
-    branches: [main, development]
+    branches: [main, dev, development]
 permissions:
   contents: read
 jobs:
