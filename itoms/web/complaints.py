@@ -4,7 +4,7 @@ import hmac
 from flask import Blueprint,flash,g,redirect,render_template,request,session,url_for
 from itoms.security.decorators import login_required
 from itoms.services.authorization import ResourceContext,has_permission
-from itoms.services.complaints import ComplaintError,add_comment,create_complaint,get_complaint_detail,link_record,list_complaints,transition_complaint
+from itoms.services.complaints import ComplaintError,add_comment,assign_complaint,create_complaint,get_complaint_detail,link_record,list_assignable_teams,list_complaints,transition_complaint
 from itoms.db.connection import get_connection
 complaints_bp=Blueprint("complaints",__name__,url_prefix="/complaints")
 def _csrf():
@@ -35,7 +35,7 @@ def detail(complaint_id):
  try: item=get_complaint_detail(actor_employee_id=g.employee_id,complaint_id=complaint_id)
  except ComplaintError: return "Complaint not found.",404
  ctx=ResourceContext(owner_employee_id=item["requester_employee_id"],team_id=item["assigned_team_id"],department_id=item["department_id"])
- return render_template("complaints/detail.html",item=item,can_update=has_permission(g.employee_id,"complaint.update",ctx),can_link=has_permission(g.employee_id,"complaint.link",ctx),csrf_token_value=session.get("csrf_token",""))
+ return render_template("complaints/detail.html",item=item,teams=list_assignable_teams(actor_employee_id=g.employee_id),can_assign=has_permission(g.employee_id,"complaint.assign",ctx),can_update=has_permission(g.employee_id,"complaint.update",ctx),can_link=has_permission(g.employee_id,"complaint.link",ctx),csrf_token_value=session.get("csrf_token",""))
 @complaints_bp.post("/<int:complaint_id>/comments")
 @login_required
 def comment(complaint_id):
@@ -58,4 +58,16 @@ def link(complaint_id):
  if not _csrf(): return "Invalid request token",400
  try: link_record(actor_employee_id=g.employee_id,complaint_id=complaint_id,record_type=request.form.get("record_type",""),record_id=int(request.form.get("record_id",""))); flash("Related work linked.","success")
  except (ComplaintError,ValueError,TypeError) as exc: flash(str(exc) or "Invalid record reference.","danger")
+ return redirect(url_for("complaints.detail",complaint_id=complaint_id))
+
+@complaints_bp.post("/<int:complaint_id>/assignment")
+@login_required
+def assignment(complaint_id):
+ if not _csrf(): return "Invalid request token",400
+ try:
+  team=int(request.form.get("assigned_team_id",""))
+  raw=request.form.get("assigned_employee_id","").strip()
+  assign_complaint(actor_employee_id=g.employee_id,complaint_id=complaint_id,assigned_team_id=team,assigned_employee_id=int(raw) if raw else None)
+  flash("Complaint assignment updated.","success")
+ except (ComplaintError,ValueError,TypeError) as exc: flash(str(exc) or "Select a valid team.","danger")
  return redirect(url_for("complaints.detail",complaint_id=complaint_id))
