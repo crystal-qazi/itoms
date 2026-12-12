@@ -225,7 +225,7 @@ def test_manager_dashboard_and_global_search_are_team_scoped(phase_c_scope_fixtu
     incidents = results["results"]["incidents"]
     assert len(incidents) == 1
     assert incidents[0]["title"] == f"Phase C {data['suffix']} visible incident"
-    assert str(data["ticket_ids"][1]) not in repr(incidents)
+    assert all(item.get("params", {}).get("ticket_id") != data["ticket_ids"][1] for item in incidents)
 
 
 def test_global_search_stops_returning_team_records_after_permission_revocation(
