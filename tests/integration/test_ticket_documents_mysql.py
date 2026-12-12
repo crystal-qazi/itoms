@@ -65,6 +65,7 @@ def ticket_doc_fixture():
                (employee_id,role_id,scope_type,is_active) VALUES (%s,%s,'OWN',TRUE)""",
             (employee_id, role_id),
         )
+        connection.commit()  # Make employee and grants visible to the document service connection.
 
         # Create a simple text document (bypass scan for test)
         import os as _os
