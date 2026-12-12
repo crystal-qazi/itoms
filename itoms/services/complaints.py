@@ -62,7 +62,7 @@ def get_complaint_detail(*,actor_employee_id,complaint_id):
   COALESCE(t.department_id,e.department_id) department_id,
   (c.first_response_due_at IS NOT NULL AND c.first_responded_at IS NULL AND c.first_response_due_at<UTC_TIMESTAMP()) first_response_breached,
   (c.resolution_due_at IS NOT NULL AND c.resolved_at IS NULL AND c.status NOT IN ('CLOSED','CANCELLED') AND c.resolution_due_at<UTC_TIMESTAMP()) resolution_breached
-  FROM complaint_cases c JOIN employees e ON e.employee_id=c.requester_employee_id LEFT JOIN teams t ON t.team_id=c.assigned_team_id WHERE c.complaint_id=%s""",(complaint_id,))
+  FROM complaint_cases c JOIN employees e ON e.employee_id=c.requester_employee_id LEFT JOIN teams t ON t.team_id=c.assigned_team_id LEFT JOIN employees a ON a.employee_id=c.assigned_employee_id WHERE c.complaint_id=%s""",(complaint_id,))
   item=cur.fetchone()
   if not item: raise ComplaintError("Complaint not found.")
   ctx=ResourceContext(owner_employee_id=item["requester_employee_id"],team_id=item["assigned_team_id"],department_id=item["department_id"])
@@ -137,6 +137,10 @@ def link_record(*,actor_employee_id,complaint_id,record_type,record_id):
   if not target: raise ComplaintError("Linked record not found.")
   tctx=ResourceContext(owner_employee_id=target[0],team_id=target[1],department_id=target[2])
   if not has_permission_in_transaction(cur,actor_employee_id,perm,tctx): raise ComplaintError("You cannot access that linked record.")
+  if record_type=="incident": cur.execute("SELECT requester_employee_id,assigned_team_id FROM incident_tickets WHERE ticket_id=%s FOR UPDATE",(record_id,))
+  else: cur.execute("SELECT requester_employee_id,assigned_team_id FROM service_requests WHERE request_id=%s FOR UPDATE",(record_id,))
+  locked=cur.fetchone()
+  if not locked or locked[0]!=target[0] or locked[1]!=target[1]: raise ComplaintError("Linked record changed; reload and retry.")
   cur.execute(f"INSERT INTO {table} (complaint_id,{col},linked_by) VALUES (%s,%s,%s)",(complaint_id,record_id,actor_employee_id))
   cur.execute("INSERT INTO complaint_activity (complaint_id,actor_employee_id,activity_key,new_value,is_requester_visible) VALUES (%s,%s,'RELATED_RECORD_LINKED',%s,TRUE)",(complaint_id,actor_employee_id,f"{record_type}:{record_id}"))
   cur.execute("INSERT INTO audit_events (actor_employee_id,event_key,target_type,target_id,outcome,details) VALUES (%s,'COMPLAINT_RECORD_LINKED','complaint',%s,'SUCCESS',JSON_OBJECT('record_type',%s,'record_id',%s))",(actor_employee_id,str(complaint_id),record_type,record_id))
@@ -161,11 +165,13 @@ def assign_complaint(*,actor_employee_id,complaint_id,assigned_team_id,assigned_
  try:
   old=_context(cur,complaint_id)
   if not old: raise ComplaintError("Complaint not found.")
-  cur.execute("SELECT department_id FROM teams WHERE team_id=%s AND is_active=TRUE FOR UPDATE",(assigned_team_id,)); team=cur.fetchone()
+  cur.execute("SELECT department_id FROM teams WHERE team_id=%s AND is_active=TRUE",(assigned_team_id,)); team=cur.fetchone()
   if not team: raise ComplaintError("Selected team is inactive or unavailable.")
   new=ResourceContext(owner_employee_id=old.owner_employee_id,team_id=assigned_team_id,department_id=team[0])
   if not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",old,lock_employee_ids=[old.owner_employee_id]) or not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",new,lock_employee_ids=[old.owner_employee_id]):
    raise ComplaintError("Not authorized to assign this complaint to the selected team.")
+  cur.execute("SELECT department_id,is_active FROM teams WHERE team_id=%s FOR UPDATE",(assigned_team_id,)); locked_team=cur.fetchone()
+  if not locked_team or not locked_team[1] or locked_team[0]!=team[0]: raise ComplaintError("Selected team changed; retry assignment.")
   if assigned_employee_id is not None:
    cur.execute("""SELECT 1 FROM employee_team_memberships m JOIN employees e ON e.employee_id=m.employee_id AND e.is_active=TRUE
     WHERE m.employee_id=%s AND m.team_id=%s""",(assigned_employee_id,assigned_team_id))
