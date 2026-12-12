@@ -130,9 +130,9 @@ def link_record(*,actor_employee_id,complaint_id,record_type,record_id):
   ctx=_context(cur,complaint_id)
   if not ctx or not has_permission_in_transaction(cur,actor_employee_id,"complaint.link",ctx,lock_employee_ids=[ctx.owner_employee_id]): raise ComplaintError("Not authorized to link work to this complaint.")
   if record_type=="incident":
-   cur.execute("SELECT i.requester_employee_id,i.assigned_team_id,COALESCE(t.department_id,e.department_id) FROM incident_tickets i JOIN employees e ON e.employee_id=i.requester_employee_id LEFT JOIN teams t ON t.team_id=i.assigned_team_id WHERE i.ticket_id=%s FOR UPDATE",(record_id,)); perm="incident.read"; table="complaint_incident_links"; col="ticket_id"
+   cur.execute("SELECT i.requester_employee_id,i.assigned_team_id,COALESCE(t.department_id,e.department_id) FROM incident_tickets i JOIN employees e ON e.employee_id=i.requester_employee_id LEFT JOIN teams t ON t.team_id=i.assigned_team_id WHERE i.ticket_id=%s",(record_id,)); perm="incident.read"; table="complaint_incident_links"; col="ticket_id"
   else:
-   cur.execute("SELECT r.requester_employee_id,r.assigned_team_id,COALESCE(t.department_id,e.department_id) FROM service_requests r JOIN employees e ON e.employee_id=r.requester_employee_id LEFT JOIN teams t ON t.team_id=r.assigned_team_id WHERE r.request_id=%s FOR UPDATE",(record_id,)); perm="service_request.read"; table="complaint_service_request_links"; col="request_id"
+   cur.execute("SELECT r.requester_employee_id,r.assigned_team_id,COALESCE(t.department_id,e.department_id) FROM service_requests r JOIN employees e ON e.employee_id=r.requester_employee_id LEFT JOIN teams t ON t.team_id=r.assigned_team_id WHERE r.request_id=%s",(record_id,)); perm="service_request.read"; table="complaint_service_request_links"; col="request_id"
   target=cur.fetchone()
   if not target: raise ComplaintError("Linked record not found.")
   tctx=ResourceContext(owner_employee_id=target[0],team_id=target[1],department_id=target[2])
