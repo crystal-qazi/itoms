@@ -35,7 +35,7 @@ def detail(complaint_id):
  try: item=get_complaint_detail(actor_employee_id=g.employee_id,complaint_id=complaint_id)
  except ComplaintError: return "Complaint not found.",404
  ctx=ResourceContext(owner_employee_id=item["requester_employee_id"],team_id=item["assigned_team_id"],department_id=item["department_id"])
- return render_template("complaints/detail.html",item=item,teams=list_assignable_teams(actor_employee_id=g.employee_id),can_assign=has_permission(g.employee_id,"complaint.assign",ctx),can_update=has_permission(g.employee_id,"complaint.update",ctx),can_link=has_permission(g.employee_id,"complaint.link",ctx),can_comment=has_permission(g.employee_id,"complaint.comment",ctx),csrf_token_value=session.get("csrf_token",""))
+ return render_template("complaints/detail.html",item=item,teams=list_assignable_teams(actor_employee_id=g.employee_id),can_assign=has_permission(g.employee_id,"complaint.assign"),can_update=has_permission(g.employee_id,"complaint.update",ctx),can_link=has_permission(g.employee_id,"complaint.link",ctx),can_comment=has_permission(g.employee_id,"complaint.comment",ctx),csrf_token_value=session.get("csrf_token",""))
 @complaints_bp.post("/<int:complaint_id>/comments")
 @login_required
 def comment(complaint_id):
