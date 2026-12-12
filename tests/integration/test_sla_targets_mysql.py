@@ -167,6 +167,7 @@ def test_sla_targets_pause_resume(sla_targets_fixture):
 
 def test_sla_targets_unauthorized_denied(sla_targets_fixture):
     """An employee without incident.sla.manage must be denied SLA target access."""
+    from itoms.db.connection import get_connection
     from itoms.services.sla_targets import list_sla_target_policies, SLATargetError
 
     data = sla_targets_fixture
