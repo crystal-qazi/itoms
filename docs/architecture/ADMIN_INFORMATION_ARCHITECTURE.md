@@ -7,7 +7,7 @@
 1. Organize the application by business domain, not as one long flat list.
 2. A main menu represents a domain; its submenu contains the domain's existing work queues and configuration pages.
 3. Every page must explain its purpose, who owns the work, the next available action, current state and related records.
-4. Keep one source of truth for each record. Complaints reuse the existing Incident foundation; Service Requests, Problems, Changes, Releases and Documents remain their own existing modules.
+4. Keep one source of truth for each record. A Complaint is the employee-facing case and may link to multiple technical Incidents and multiple Service Requests; those linked records retain their own lifecycle and remain the source of truth for technical investigation and fulfillment. Problems, Changes, Releases and Documents remain their own existing modules.
 5. Navigation visibility is convenience only. Every route and record operation must continue to enforce server-side permissions and resource scope.
 6. Use the same navigation partial on desktop and mobile. Groups use native disclosure controls so keyboard and assistive-technology behavior remains predictable.
 7. Do not display menu entries for pages or capabilities that do not exist yet.
@@ -45,6 +45,8 @@
 System Settings currently contains module availability, module-scoped categories, configurable workflows/statuses/transitions, Service Request notification rules and Change/Release approval policies. These are sections within the existing settings page, not separate routes today.
 
 ## Helpdesk complaint lifecycle
+
+The current implementation uses the Incidents module as the Helpdesk Complaints navigation destination. That is only a temporary navigation mapping, not a sufficient final data model: the approved requirement to associate one complaint with multiple Incidents and multiple Service Requests requires a distinct complaint case record and explicit relationship tables. Existing Incident and Service Request records must not be duplicated or absorbed into the complaint record.
 
 The user's confirmed product decisions are:
 - Only ITOMS users granted the relevant permission can create a complaint. The precise role grants remain administrator-configured; suggested job titles are not hard-coded authorization.
@@ -103,7 +105,7 @@ Each domain landing page should consistently provide:
 
 **Stage 2 — Admin orientation:** make System Settings easier to understand with a domain/module selector and clear sections for Modules, Categories, Workflows, Notifications and Approval Policies. Preserve current route and schema; no destructive conversion.
 
-**Stage 3 — Helpdesk workflow completion:** validate the existing Incident service/UI against the complaint lifecycle; implement missing complaint-specific requirements only where not already covered. Add complaint-to-Incident and complaint-to-Service-Request many-to-many links with authorization, transactionality, audit and tests. Ensure requester-safe timeline and comments.
+**Stage 3 — Helpdesk workflow completion:** introduce a distinct complaint case aggregate while reusing existing Incident and Service Request records as linked work. Add complaint-to-Incident and complaint-to-Service-Request many-to-many links with authorization, transactionality, audit and tests. Implement complaint intake, requester-safe timeline/comments, assignment visibility, SLA progress and resolution/closure details without exposing staff-only notes or audit data.
 
 **Stage 4 — Domain landing pages:** progressively improve each domain's dashboard, queue filters, help text, ownership cues and next-action guidance. Do not fabricate aggregate metrics or expose out-of-scope records.
 
@@ -111,4 +113,4 @@ Each domain landing page should consistently provide:
 
 ## Explicitly not claimed
 
-This blueprint is a design and implementation plan. It does not claim that complaint-to-record linking, a new complaint entity, requester-facing complaint portal enhancements, a configurable knowledge base, all domain dashboards or all proposed page-level UX features are already implemented.
+This blueprint is a design and implementation plan. The current code has the Incident and Service Request foundations, grouped domain navigation and a System Settings configuration page. It does not yet implement the distinct complaint case aggregate, complaint-to-Incident or complaint-to-Service-Request links, requester-facing complaint portal, or the proposed complaint-specific timeline and resolution view. A configurable knowledge base and all domain dashboards are also not claimed as implemented.
