@@ -112,12 +112,10 @@ def ticket_doc_fixture(tmp_path):
         cursor.execute("DELETE FROM ticket_document_links WHERE ticket_id=%s AND ticket_type='incident'", (ticket_id,))
         cursor.execute("DELETE FROM incident_activity WHERE ticket_id=%s", (ticket_id,))
         cursor.execute("DELETE FROM incident_tickets WHERE ticket_id=%s", (ticket_id,))
-        # Clean up document
-        from itoms.services.documents import permanently_delete_document, archive_document
-        try:
-            archive_document(actor_employee_id=employee_id, file_id=file_id)
-        except Exception:
-            pass
+        # Remove the isolated test document rows; tmp_path owns and removes the test files.
+        cursor.execute("DELETE FROM file_scan_events WHERE file_id=%s", (file_id,))
+        cursor.execute("DELETE FROM managed_file_versions WHERE file_id=%s", (file_id,))
+        cursor.execute("DELETE FROM managed_files WHERE file_id=%s", (file_id,))
         cursor.execute("DELETE FROM audit_events WHERE actor_employee_id=%s", (employee_id,))
         cursor.execute("DELETE FROM employee_role_assignments WHERE employee_id=%s", (employee_id,))
         cursor.execute("DELETE FROM role_permissions WHERE role_id=%s", (role_id,))
