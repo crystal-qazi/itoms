@@ -761,3 +761,15 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Both changed files were fetched back from GitHub and inspected. No automated tests, CI, browser/accessibility, or MySQL migration checks were run in this continuation; no runtime behavior or production readiness is claimed.
 - Remaining: distinct Complaint schema/service/routes/UI; audited, permission-checked many-to-many links to Incidents and Service Requests; requester-safe timeline, comments, attachments, SLA and resolution; authorization and MySQL integration tests; wider domain/admin usability acceptance.
 - Focused record: [ADMIN_SETTINGS_AND_COMPLAINT_ARCH_2026-12-12.md](./ADMIN_SETTINGS_AND_COMPLAINT_ARCH_2026-12-12.md). Memory record committed to `main` as `96a30159dfb80728b1f3c1ba8060e312e14c1007`.
+
+
+## 2026-12-12 — First-class Helpdesk Complaints implementation
+
+- Implemented a distinct employee-facing Complaint case domain on existing `dev`, rather than continuing to route Helpdesk Complaints to the Incidents queue.
+- Migration `055_helpdesk_complaints.sql` adds complaint cases, separate public/internal comments, requester-safe activity, many-to-many links to existing Incidents and Service Requests, complaint permissions, Initial System Administrator grants, and the Complaints System Settings module entry.
+- Added complaint service/routes/register/detail UI and validation tests. Supported operations include employee-authorized complaint intake, scoped list/detail, requester-safe public timeline, staff-only internal notes, response/resolution deadline display using current Incident priority SLA targets, required resolution summary, status transitions, team assignment, and audited links to existing accessible Incident/Service Request records.
+- Navigation now opens `complaints.index` for Helpdesk Complaints and retains the technical Incident Queue separately. Complaints is configurable in System Settings.
+- CI evidence: run [48945440044](https://github.com/crystal-qazi/itoms/actions/runs/48945440044) Python quality job passed (compile, unit tests, dependency audit and Bandit). MySQL 8.4 migration step passed twice, including migration 055. The subsequent integration-test step failed on three unrelated existing failures: Phase C global-search assertion, missing `get_connection` import in an SLA target test, and ticket-document permission fixture error. Latest run [48945598916](https://github.com/crystal-qazi/itoms/actions/runs/48945598916) had Python compile and unit tests passing; remaining jobs were in progress at record time.
+- Not yet complete: complaint attachments through managed-document scanning; atomic create-new-linked-Incident/Service-Request flows; employee assignee selection UI; complaint notification routing; complaint-specific SLA authoring/escalation integration; complaint MySQL integration tests; fully green CI; manual browser/accessibility/role acceptance.
+- No production database or browser acceptance was performed. No production readiness is claimed.
+- Focused record: [FIRST_CLASS_HELPDESK_COMPLAINTS_2026-12-12.md](./FIRST_CLASS_HELPDESK_COMPLAINTS_2026-12-12.md).
