@@ -10,7 +10,7 @@ TRANSITIONS={"SUBMITTED":{"TRIAGED","CANCELLED"},"TRIAGED":{"IN_PROGRESS","WAITI
 def _context(cur,cid):
  cur.execute("""SELECT c.requester_employee_id,c.assigned_team_id,COALESCE(t.department_id,e.department_id)
  FROM complaint_cases c JOIN employees e ON e.employee_id=c.requester_employee_id
- LEFT JOIN teams t ON t.team_id=c.assigned_team_id WHERE c.complaint_id=%s""",(cid,))
+ LEFT JOIN teams t ON t.team_id=c.assigned_team_id LEFT JOIN employees a ON a.employee_id=c.assigned_employee_id WHERE c.complaint_id=%s""",(cid,))
  r=cur.fetchone()
  return ResourceContext(owner_employee_id=r[0],team_id=r[1],department_id=r[2]) if r else None
 def create_complaint(*,actor_employee_id,title,description,priority="MEDIUM",severity="MEDIUM",affected_users=1,category_id=None):
@@ -58,7 +58,7 @@ def list_complaints(*,actor_employee_id,search="",status=""):
 def get_complaint_detail(*,actor_employee_id,complaint_id):
  conn=get_connection(); cur=conn.cursor(dictionary=True)
  try:
-  cur.execute("""SELECT c.*,e.full_name requester_name,COALESCE(t.team_name,'Unassigned') team_name,
+  cur.execute("""SELECT c.*,e.full_name requester_name,COALESCE(t.team_name,'Unassigned') team_name,COALESCE(a.full_name,'Unassigned') assignee_name,
   COALESCE(t.department_id,e.department_id) department_id,
   (c.first_response_due_at IS NOT NULL AND c.first_responded_at IS NULL AND c.first_response_due_at<UTC_TIMESTAMP()) first_response_breached,
   (c.resolution_due_at IS NOT NULL AND c.resolved_at IS NULL AND c.status NOT IN ('CLOSED','CANCELLED') AND c.resolution_due_at<UTC_TIMESTAMP()) resolution_breached
@@ -145,4 +145,36 @@ def link_record(*,actor_employee_id,complaint_id,record_type,record_id):
   conn.rollback()
   if getattr(exc,"errno",None)==1062: raise ComplaintError("That record is already linked.") from None
   raise
+ finally: cur.close(); conn.close()
+
+def list_assignable_teams(*,actor_employee_id):
+ conn=get_connection(); cur=conn.cursor(dictionary=True)
+ try:
+  cur.execute("SELECT t.team_id,t.team_name,t.department_id FROM teams t JOIN departments d ON d.department_id=t.department_id AND d.is_active=TRUE WHERE t.is_active=TRUE ORDER BY t.team_name")
+  return [x for x in cur.fetchall() if has_permission(actor_employee_id,"complaint.assign",ResourceContext(team_id=x["team_id"],department_id=x["department_id"]))]
+ finally: cur.close(); conn.close()
+
+def assign_complaint(*,actor_employee_id,complaint_id,assigned_team_id,assigned_employee_id=None):
+ if isinstance(assigned_team_id,bool) or not isinstance(assigned_team_id,int) or assigned_team_id<=0: raise ComplaintError("Select a valid team.")
+ if assigned_employee_id is not None and (isinstance(assigned_employee_id,bool) or not isinstance(assigned_employee_id,int) or assigned_employee_id<=0): raise ComplaintError("Select a valid team member.")
+ conn=get_connection(); cur=conn.cursor()
+ try:
+  old=_context(cur,complaint_id)
+  if not old: raise ComplaintError("Complaint not found.")
+  cur.execute("SELECT department_id FROM teams WHERE team_id=%s AND is_active=TRUE FOR UPDATE",(assigned_team_id,)); team=cur.fetchone()
+  if not team: raise ComplaintError("Selected team is inactive or unavailable.")
+  new=ResourceContext(owner_employee_id=old.owner_employee_id,team_id=assigned_team_id,department_id=team[0])
+  if not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",old,lock_employee_ids=[old.owner_employee_id]) or not has_permission_in_transaction(cur,actor_employee_id,"complaint.assign",new,lock_employee_ids=[old.owner_employee_id]):
+   raise ComplaintError("Not authorized to assign this complaint to the selected team.")
+  if assigned_employee_id is not None:
+   cur.execute("""SELECT 1 FROM employee_team_memberships m JOIN employees e ON e.employee_id=m.employee_id AND e.is_active=TRUE
+    WHERE m.employee_id=%s AND m.team_id=%s""",(assigned_employee_id,assigned_team_id))
+   if not cur.fetchone(): raise ComplaintError("Selected employee is not an active member of that team.")
+  cur.execute("SELECT requester_employee_id,assigned_team_id,assigned_employee_id FROM complaint_cases WHERE complaint_id=%s FOR UPDATE",(complaint_id,)); row=cur.fetchone()
+  if not row or row[0]!=old.owner_employee_id or row[1]!=old.team_id: raise ComplaintError("Complaint assignment changed; reload and retry.")
+  cur.execute("UPDATE complaint_cases SET assigned_team_id=%s,assigned_employee_id=%s WHERE complaint_id=%s",(assigned_team_id,assigned_employee_id,complaint_id))
+  cur.execute("INSERT INTO complaint_activity (complaint_id,actor_employee_id,activity_key,old_value,new_value,is_requester_visible) VALUES (%s,%s,'ASSIGNMENT_CHANGED',%s,%s,TRUE)",(complaint_id,actor_employee_id,str(row[1] or "Unassigned"),str(assigned_team_id)))
+  cur.execute("INSERT INTO audit_events (actor_employee_id,event_key,target_type,target_id,outcome) VALUES (%s,'COMPLAINT_ASSIGNED','complaint',%s,'SUCCESS')",(actor_employee_id,str(complaint_id)))
+  conn.commit()
+ except Exception: conn.rollback(); raise
  finally: cur.close(); conn.close()
