@@ -773,3 +773,13 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Not yet complete: complaint attachments through managed-document scanning; atomic create-new-linked-Incident/Service-Request flows; employee assignee selection UI; complaint notification routing; complaint-specific SLA authoring/escalation integration; complaint MySQL integration tests; fully green CI; manual browser/accessibility/role acceptance.
 - No production database or browser acceptance was performed. No production readiness is claimed.
 - Focused record: [FIRST_CLASS_HELPDESK_COMPLAINTS_2026-12-12.md](./FIRST_CLASS_HELPDESK_COMPLAINTS_2026-12-12.md).
+
+
+## 2026-12-12 — Helpdesk implementation CI closure
+
+- Added MySQL integration coverage for complaint intake, public/internal comments, status lifecycle, resolution summary and audit events.
+- Corrected integration-test fixtures and a managed-document attachment row-shape/result-field issue exposed by the full MySQL suite.
+- Final verified application/test head: `dead90f899915ba9b429de5228bc02e9de7b9475`. GitHub Actions [run 48946170884](https://github.com/crystal-qazi/itoms/actions/runs/48946170884) passed: Python compile, full unit suite, dependency audit/Bandit, MySQL 8.4 migration idempotency (all migrations twice) and integration suite (106 passed).
+- Updated `docs/architecture/ADMIN_INFORMATION_ARCHITECTURE.md` after the green run; documentation-only follow-up commit: `aaabe8fd2ea933caf127f790ce35102a099d2a5b`.
+- The integrated Complaint product is still not fully complete: atomic create-new-linked Incident/Service Request actions, complaint attachment UI/pipeline integration, employee assignee selection UX, complaint notification routing, complaint-specific SLA authoring/escalation integration, and manual browser/accessibility/role-separated acceptance remain open.
+- Focused record updated: [FIRST_CLASS_HELPDESK_COMPLAINTS_2026-12-12.md](./FIRST_CLASS_HELPDESK_COMPLAINTS_2026-12-12.md). Memory update follows the green CI evidence.
