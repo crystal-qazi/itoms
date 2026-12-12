@@ -1,0 +1,114 @@
+# ITOMS — Domain Navigation and Operational Workflow Blueprint
+
+**Status:** Proposed information architecture based on the current `dev` implementation and the user's confirmed Helpdesk decisions. Existing route names and implemented capabilities are distinguished from future work.
+
+## Product navigation principles
+
+1. Organize the application by business domain, not as one long flat list.
+2. A main menu represents a domain; its submenu contains the domain's existing work queues and configuration pages.
+3. Every page must explain its purpose, who owns the work, the next available action, current state and related records.
+4. Keep one source of truth for each record. Complaints reuse the existing Incident foundation; Service Requests, Problems, Changes, Releases and Documents remain their own existing modules.
+5. Navigation visibility is convenience only. Every route and record operation must continue to enforce server-side permissions and resource scope.
+6. Use the same navigation partial on desktop and mobile. Groups use native disclosure controls so keyboard and assistive-technology behavior remains predictable.
+7. Do not display menu entries for pages or capabilities that do not exist yet.
+
+## Proposed main menu and submenus
+
+| Main menu / domain | Submenu | Current destination / status |
+|---|---|---|
+| Workspace | Overview | Implemented: `auth.home` |
+| Workspace | Notifications | Implemented: `notifications.index` |
+| Workspace | Approval Inbox | Implemented: `approvals.inbox` |
+| Service Desk | Helpdesk Complaints | Implemented: existing Incidents module at `incidents.index`; user-approved label |
+| Service Desk | Service Requests | Implemented: `service_requests.index` |
+| Service Desk | Problem Management | Implemented: `problems.index` |
+| Service Desk administration | SLA Targets | Implemented: `sla_admin.targets`; visible only to SLA managers |
+| Service Desk administration | Escalation Rules | Implemented: `sla_admin.escalations`; visible only to SLA managers |
+| IT Operations | Service Inventory | Implemented: `service_inventory.index` |
+| IT Operations | Assets & Maintenance | Implemented: `assets.index` |
+| IT Operations | Technical Operations | Implemented: `operations.index` |
+| IT Operations | Vendor Directory | Implemented: `vendors.index` |
+| IT Operations | IT Training | Implemented: `training.index` |
+| Delivery & Engineering | Engineering Tasks | Implemented: `engineering_tasks.index` |
+| Delivery & Engineering | Project Management | Implemented: `projects.index` |
+| Delivery & Engineering | Change Management | Implemented: `changes.index` |
+| Delivery & Engineering | Software Releases | Implemented: `releases.index` |
+| Delivery & Engineering | SQA Management | Implemented: `sqa.index` |
+| Knowledge & Insight | Document Management | Implemented: `documents.index` |
+| Knowledge & Insight | Reports & Analytics | Implemented: `reports.index` |
+| Administration | Employee Directory | Implemented: `directory_admin.index`; permission-gated |
+| Administration | Role Permissions | Implemented: `role_permissions.index`; permission-gated |
+| Administration | Audit Events | Implemented: `audit.index`; permission-gated |
+| Administration | System Settings | Implemented: `system_settings.index`; permission-gated |
+| Administration | Backup & Recovery | Implemented: `backups.index`; permission-gated |
+
+System Settings currently contains module availability, module-scoped categories, configurable workflows/statuses/transitions, Service Request notification rules and Change/Release approval policies. These are sections within the existing settings page, not separate routes today.
+
+## Helpdesk complaint lifecycle
+
+The user's confirmed product decisions are:
+- Only ITOMS users granted the relevant permission can create a complaint. The precise role grants remain administrator-configured; suggested job titles are not hard-coded authorization.
+- A complainant can track their own complaint, including status, assignment visibility, public replies, attachments, SLA progress and resolution.
+- Internal notes and staff-only discussions are never exposed to the complainant.
+- A complaint can link to multiple existing Incidents and multiple existing Service Requests; it can also initiate new linked records where authorized.
+- Link/create actions must be audited and duplicate records should be avoided by reusing existing records where appropriate.
+
+### End-to-end operational flow
+
+1. **Intake:** authorized employee opens Helpdesk Complaints, submits the issue summary/details and any permitted attachments. The system validates permission, requester scope and attachment scan state, then issues a unique complaint/ticket reference.
+2. **Triage:** Helpdesk reviews category, priority, impact/severity and affected users; checks for duplicates; determines whether the report is a user complaint, a technical Incident, a fulfillment Service Request, or a combination.
+3. **Classification and ownership:** route to the responsible department/team and assign an eligible team member. Assignment changes are recorded in the activity history and trigger the configured notification path.
+4. **SLA clock:** set first-response and resolution targets from the configured priority policy. A public staff response satisfies first-response; requester comments and internal notes do not. Pause/resume behavior follows the existing SLA policy capability and audit trail.
+5. **Work execution:** agents use public replies for complainant communication and private internal notes for staff coordination. Attachments use the existing managed-document pipeline; no parallel upload store is introduced.
+6. **Linked work:** associate one or more existing Incidents and/or Service Requests, or create a new linked record when the actor has permission. Keep each linked record's own lifecycle and ownership; show safe progress rollups in the complaint view.
+7. **Resolution:** responsible agent records resolution notes, communicates the outcome publicly, and completes the appropriate linked work. Closure must respect the existing transition and resolution validation rules.
+8. **Complainant tracking:** the requester sees only their own complaint and requester-visible fields/events. Internal notes, private audit details, other employees' records and staff-only metadata remain excluded at the query/service boundary, not merely hidden in templates.
+9. **Reopen / follow-up:** if policy allows reopening, preserve the prior resolution and append a new timeline event; never erase history. Exact reopen rules remain to be designed against the existing incident lifecycle.
+10. **Reporting and audit:** authorized managers/admins review volumes, backlog, aging, SLA attainment/breaches, team workload, reopen rates and linked-work outcomes. All security-sensitive changes and record-link actions are audited.
+
+## Other domain workflows
+
+### Service Requests
+Employee submits → category/priority validation → queue/triage → team/member assignment → OPEN / IN_PROGRESS / ON_HOLD → requester/staff comments and notifications → COMPLETED with resolution notes or CANCELLED. ON_HOLD requires a reason. The current module does not include a service catalog, configurable forms, approval workflows, service-request SLA or automated fulfillment.
+
+### Problem Management
+Record recurring/root-cause issue → relate relevant incidents → investigate and document workaround/root cause → coordinate corrective work through Engineering Tasks or Change Management → publish resolution/known error information where supported. Do not imply automation or a knowledge-base module unless implemented.
+
+### Change & Release
+Change is proposed → impact/risk and required evidence recorded → configured sequential approval policy applied → authorized execution and review → release coordination/SQA gates → completion with audit history. Existing approval policies cover Change and Release only.
+
+### IT Operations
+Maintain service inventory, assets, technical operations, vendor records and training records in their respective modules. Link operational work to existing incidents/projects where current relationships support it; do not create shadow asset/service/vendor records inside Helpdesk.
+
+### Documents
+Upload → validate and scan → quarantine/reject or approve → apply document ACL/version/retention lifecycle → attach to permitted ticket records. Authenticated document data must not be placed in the PWA static cache.
+
+### Administration
+Admin configures module availability, categories, workflows, notification rules (currently Service Requests only), approval policies (currently Change and Release), directory/team membership, explicit role permissions, audit access and backup/recovery. Every mutation remains CSRF-protected, permission-checked server-side and audited transactionally.
+
+## Page-level UX contract
+
+Each domain landing page should consistently provide:
+- A short description of what this domain manages.
+- Domain-specific KPI summary with scope and definitions.
+- Primary action (e.g. Create complaint / New request) only when authorized.
+- Work queues with clear filters, saved views where supported, status and ownership.
+- Record detail with summary, owner, lifecycle, SLA where applicable, public/internal communication separation, attachments, related records and chronological activity.
+- Empty states that explain how to start and why a user may not see records.
+- Contextual configuration links only for administrators with the relevant permission.
+
+## Delivery plan
+
+**Stage 1 — Navigation and orientation:** grouped domain menu, active group expansion, clear domain labels, permission-gated administration entries and desktop/mobile parity.
+
+**Stage 2 — Admin orientation:** make System Settings easier to understand with a domain/module selector and clear sections for Modules, Categories, Workflows, Notifications and Approval Policies. Preserve current route and schema; no destructive conversion.
+
+**Stage 3 — Helpdesk workflow completion:** validate the existing Incident service/UI against the complaint lifecycle; implement missing complaint-specific requirements only where not already covered. Add complaint-to-Incident and complaint-to-Service-Request many-to-many links with authorization, transactionality, audit and tests. Ensure requester-safe timeline and comments.
+
+**Stage 4 — Domain landing pages:** progressively improve each domain's dashboard, queue filters, help text, ownership cues and next-action guidance. Do not fabricate aggregate metrics or expose out-of-scope records.
+
+**Stage 5 — Acceptance:** permission-separated journeys (requester, agent, team manager, administrator), keyboard-only and screen-reader review, responsive desktop/mobile, MySQL integration and authorization/concurrency tests, migration idempotency and full CI.
+
+## Explicitly not claimed
+
+This blueprint is a design and implementation plan. It does not claim that complaint-to-record linking, a new complaint entity, requester-facing complaint portal enhancements, a configurable knowledge base, all domain dashboards or all proposed page-level UX features are already implemented.
