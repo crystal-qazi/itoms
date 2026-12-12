@@ -19,7 +19,8 @@
 | Workspace | Overview | Implemented: `auth.home` |
 | Workspace | Notifications | Implemented: `notifications.index` |
 | Workspace | Approval Inbox | Implemented: `approvals.inbox` |
-| Service Desk | Helpdesk Complaints | Implemented: existing Incidents module at `incidents.index`; user-approved label |
+| Service Desk | Helpdesk Complaints | Implemented: first-class complaint case at `complaints.index` |
+| Service Desk | Incident Queue | Implemented: technical Incident records at `incidents.index` |
 | Service Desk | Service Requests | Implemented: `service_requests.index` |
 | Service Desk | Problem Management | Implemented: `problems.index` |
 | Service Desk administration | SLA Targets | Implemented: `sla_admin.targets`; visible only to SLA managers |
@@ -46,7 +47,7 @@ System Settings currently contains module availability, module-scoped categories
 
 ## Helpdesk complaint lifecycle
 
-The current implementation uses the Incidents module as the Helpdesk Complaints navigation destination. That is only a temporary navigation mapping, not a sufficient final data model: the approved requirement to associate one complaint with multiple Incidents and multiple Service Requests requires a distinct complaint case record and explicit relationship tables. Existing Incident and Service Request records must not be duplicated or absorbed into the complaint record.
+The Helpdesk Complaints navigation now opens a distinct complaint case module. Migration 055 creates complaint cases, public/internal comments, requester-visible activity, and many-to-many link tables to existing Incidents and Service Requests. Existing Incident and Service Request records retain their own lifecycles and remain the source of truth for technical work and fulfillment. The separate Incident Queue remains available for technical operations.
 
 The user's confirmed product decisions are:
 - Only ITOMS users granted the relevant permission can create a complaint. The precise role grants remain administrator-configured; suggested job titles are not hard-coded authorization.
@@ -113,4 +114,4 @@ Each domain landing page should consistently provide:
 
 ## Explicitly not claimed
 
-This blueprint is a design and implementation plan. The current code has the Incident and Service Request foundations, grouped domain navigation and a System Settings configuration page. It does not yet implement the distinct complaint case aggregate, complaint-to-Incident or complaint-to-Service-Request links, requester-facing complaint portal, or the proposed complaint-specific timeline and resolution view. A configurable knowledge base and all domain dashboards are also not claimed as implemented.
+This blueprint is a design and implementation plan. The current code has the Incident and Service Request foundations, grouped domain navigation, System Settings, and a first implementation of the distinct complaint case aggregate. Complaint intake, scoped reading, public/internal comments, status transitions with resolution summary, SLA due/progress display using existing Incident priority targets, team assignment, requester-safe activity, and links to existing accessible Incidents/Service Requests are implemented in migration 055 and the complaints service/routes/templates. The initial implementation does not yet support creating new linked Incidents/Service Requests atomically from a complaint, complaint attachment upload through the managed-document pipeline, employee-level assignee selection, complaint-specific notification routing, or dedicated complaint SLA policy authoring. Automated MySQL migration and integration acceptance must be confirmed by CI before rollout. A configurable knowledge base and all domain dashboards are not claimed as implemented.
