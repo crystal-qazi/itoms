@@ -9,11 +9,12 @@
   {% endif %}
 
   <div class="nav-section-label mt-4">SERVICE DESK</div>
-  {% set service_desk_active = request.endpoint and (request.endpoint.startswith('incidents.') or request.endpoint.startswith('service_requests.') or request.endpoint.startswith('problems.') or request.endpoint.startswith('sla_admin.')) %}
+  {% set service_desk_active = request.endpoint and (request.endpoint.startswith('complaints.') or request.endpoint.startswith('incidents.') or request.endpoint.startswith('service_requests.') or request.endpoint.startswith('problems.') or request.endpoint.startswith('sla_admin.')) %}
   <details class="app-nav-group" {{ 'open' if service_desk_active else '' }}>
     <summary>Complaints &amp; Service</summary>
     <div class="app-nav-submenu">
-      {% if enabled_modules.get('incidents', False) %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('incidents.') else '' }}" href="{{ url_for('incidents.index') }}">Helpdesk Complaints</a>{% endif %}
+      {% if enabled_modules.get('complaints', False) %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('complaints.') else '' }}" href="{{ url_for('complaints.index') }}">Helpdesk Complaints</a>{% endif %}
+      {% if enabled_modules.get('incidents', False) %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('incidents.') else '' }}" href="{{ url_for('incidents.index') }}">Incident Queue</a>{% endif %}
       {% if enabled_modules.get('service_requests', False) %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('service_requests.') else '' }}" href="{{ url_for('service_requests.index') }}">Service Requests</a>{% endif %}
       {% if enabled_modules.get('problems', False) %}<a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('problems.') else '' }}" href="{{ url_for('problems.index') }}">Problem Management</a>{% endif %}
       {% if can_manage_incident_sla %}<a class="app-nav-link{{ ' active' if request.endpoint == 'sla_admin.targets' else '' }}" href="{{ url_for('sla_admin.targets') }}">SLA Targets</a><a class="app-nav-link{{ ' active' if request.endpoint == 'sla_admin.escalations' else '' }}" href="{{ url_for('sla_admin.escalations') }}">Escalation Rules</a>{% endif %}
