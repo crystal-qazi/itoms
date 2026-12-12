@@ -10,7 +10,8 @@ These are suggested starting intervals, not a hospital policy. The hospital IT o
 |---|---:|---|
 | \`flask --app itoms notifications-process-outbox --batch-size 25\` | Every 1 minute | Process due in-app notification deliveries. |
 | \`flask --app itoms notifications-recover-outbox --stale-after 300\` | Every 1 minute | Recover claims left PROCESSING for at least five minutes. |
-| \`flask --app itoms incidents-process-sla-escalations --batch-size 200\` | Every 1 minute | Evaluate minute-granularity 24x7 SLA escalation deadlines. |
+| \`flask --app itoms incidents-process-sla-escalations --batch-size 200\` | Every 1 minute | Evaluate minute-granularity 24x7 SLA escalation deadlines. Paused priorities are skipped automatically. |
+| \`flask --app itoms sla-process-targets --batch-size 200\` | Every 1 minute | Equivalent alias for the SLA escalation worker (Phase D scheduler entry point). Use one or the other, not both, to avoid redundant runs. |
 | \`flask --app itoms documents-retry-pending-deletions --batch-size 25\` | Every 15 minutes | Retry filesystem cleanup for already approved PENDING_DELETE documents only. |
 
 Do not schedule these tasks using the Flask development server. Use the production virtual environment and set the working directory to the checked-out ITOMS release.

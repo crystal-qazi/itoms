@@ -60,6 +60,22 @@ def register_cli(app: Flask) -> None:
             f"{result['notifications_created']} in-app notification(s)."
         )
 
+    @app.cli.command("sla-process-targets")
+    @click.option("--batch-size", default=200, type=click.IntRange(1, 1000))
+    def sla_process_targets(batch_size: int) -> None:
+        """Run the SLA escalation worker (scheduler entry point).
+
+        Intended to be called by a trusted external scheduler
+        (Windows Task Scheduler or systemd timer) on a fixed interval.
+        Paused priorities are skipped automatically.
+        """
+        from itoms.services.sla_escalations import process_sla_escalations
+        result = process_sla_escalations(batch_size=batch_size)
+        click.echo(
+            f"SLA worker: created {result['events_created']} escalation event(s) "
+            f"and {result['notifications_created']} in-app notification(s)."
+        )
+
     @app.cli.command("notifications-process-outbox")
     @click.option("--batch-size", default=25, type=click.IntRange(1, 100))
     def notifications_process_outbox(batch_size: int) -> None:
