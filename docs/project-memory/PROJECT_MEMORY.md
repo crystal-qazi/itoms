@@ -721,3 +721,12 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Manual Chrome responsive/mobile/PWA acceptance remains pending; no browser connected to the current session and no real mobile device was available.
 - Focused record: [PHASE_B_MOBILE_PWA_2026-12-03.md](./PHASE_B_MOBILE_PWA_2026-12-03.md). Detailed feature QA record: `docs/qa/PHASE_B_MOBILE_PWA_2026-12-03.md`.
 - Application changes remain on `feature/itoms-foundation`; `main` remains project-memory-only.
+
+
+## 2026-12-12 — Helpdesk navigation label
+
+- User-approved display-name change: the ITOMS Operations navigation item **“Helpdesk & Incidents”** is now **“Helpdesk Complaints”**.
+- Implementation: `feature/phase-c-dashboards-search`, commit `4074c091e5e498fdb0f2ac5ce12a79a1dbb74882`; changed only the visible anchor text in `itoms/templates/partials/app_navigation.html`.
+- Preserved the existing incidents module enablement check, `incidents.index` destination, active-state logic, authorization behavior, routes, database schema and incident functionality.
+- Verification: the updated template was fetched from GitHub and inspected; no automated or browser test was run for this text-only change. CI status was not assumed.
+- No changes were made to the separate Helpdesk repository.
