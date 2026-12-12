@@ -18,9 +18,9 @@ Implement Helpdesk Complaints as an ITOMS-integrated domain, not a second standa
 - Updated `docs/architecture/ADMIN_INFORMATION_ARCHITECTURE.md` to describe the implemented distinct case aggregate and remaining gaps.
 
 ## Verification evidence
-- GitHub Actions run [48945440044](https://github.com/crystal-qazi/itoms/actions/runs/48945440044): Python quality job passed, including compile, test suite and Bandit/dependency audit. MySQL 8.4 migration job successfully applied all migrations twice, including migration 055. Its later integration-test step failed on unrelated existing failures: a Phase C global-search assertion, a missing `get_connection` import in an SLA target test, and a ticket-document permission fixture error. The complaint migration step itself passed.
-- GitHub Actions run [48945598916](https://github.com/crystal-qazi/itoms/actions/runs/48945598916) is the latest post-follow-up run; Python compile and unit test steps passed when this record was written, while remaining jobs were still running.
-- No local production database was accessed. No browser, accessibility, or manual employee-role acceptance has been completed.
+- GitHub Actions run [48946170884](https://github.com/crystal-qazi/itoms/actions/runs/48946170884), head commit `dead90f899915ba9b429de5228bc02e9de7b9475`, passed both jobs: Python compile, full unit suite, dependency audit and Bandit; MySQL 8.4 applied all migrations twice and the full integration suite passed (106 passed). The new complaint MySQL integration test passed.
+- While reaching a green run, corrected pre-existing integration-test defects: compare hidden search IDs as exact structured IDs rather than substring matches; import the DB connection in the SLA unauthorized test; commit document-test role grants before using a second connection; configure isolated document storage; use dictionary cursors for ticket-document attachment rows; return ticket_type in attachment list results; and clean up the test managed-file rows before deleting the employee.
+- CI green does not replace manual browser, accessibility, responsive or role-separated acceptance. No production database was accessed.
 
 ## Remaining work before calling the product workflow complete
 - Add complaint file attachments through the existing managed-document/scan pipeline; do not create a parallel upload store.
