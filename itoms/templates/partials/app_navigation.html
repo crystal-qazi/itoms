@@ -9,7 +9,7 @@
       {% endif %}
       <div class="nav-section-label mt-4">OPERATIONS</div>
       {% if enabled_modules.get('incidents', False) %}
-      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('incidents.') else '' }}" href="{{ url_for('incidents.index') }}">Helpdesk &amp; Incidents</a>
+      <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('incidents.') else '' }}" href="{{ url_for('incidents.index') }}">Helpdesk Complaints</a>
       {% endif %}
       {% if enabled_modules.get('service_requests', False) %}
       <a class="app-nav-link{{ ' active' if request.endpoint and request.endpoint.startswith('service_requests.') else '' }}" href="{{ url_for('service_requests.index') }}">Service Requests</a>
