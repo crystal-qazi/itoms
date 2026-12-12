@@ -5,12 +5,12 @@ ON DUPLICATE KEY UPDATE module_name=VALUES(module_name),description=VALUES(descr
 INSERT INTO permissions (permission_key,description) VALUES
 ('complaint.create','Submit Helpdesk complaints'),('complaint.read','Read complaints within granted scope'),
 ('complaint.update','Update complaint lifecycle'),('complaint.comment','Add public complaint replies'),
-('complaint.comment.internal','Read and add internal complaint notes'),('complaint.link','Link existing Incidents and Service Requests')
+('complaint.comment.internal','Read and add internal complaint notes'),('complaint.link','Link existing Incidents and Service Requests'),('complaint.assign','Assign complaints to authorized teams and team members')
 ON DUPLICATE KEY UPDATE description=VALUES(description);
 CREATE TABLE IF NOT EXISTS complaint_cases (
  complaint_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, complaint_number VARCHAR(40) NOT NULL UNIQUE,
  title VARCHAR(240) NOT NULL, description MEDIUMTEXT NOT NULL, category_id BIGINT UNSIGNED NULL,
- requester_employee_id BIGINT UNSIGNED NOT NULL, assigned_team_id BIGINT UNSIGNED NULL,
+ requester_employee_id BIGINT UNSIGNED NOT NULL, assigned_team_id BIGINT UNSIGNED NULL, assigned_employee_id BIGINT UNSIGNED NULL,
  priority ENUM('LOW','MEDIUM','HIGH','CRITICAL') NOT NULL DEFAULT 'MEDIUM',
  severity ENUM('LOW','MEDIUM','HIGH','CRITICAL') NOT NULL DEFAULT 'MEDIUM',
  affected_users INT UNSIGNED NOT NULL DEFAULT 1,
@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS complaint_cases (
  INDEX idx_complaint_team (assigned_team_id,status,created_at),
  CONSTRAINT fk_complaint_category FOREIGN KEY (category_id) REFERENCES system_categories(category_id),
  CONSTRAINT fk_complaint_requester FOREIGN KEY (requester_employee_id) REFERENCES employees(employee_id),
- CONSTRAINT fk_complaint_team FOREIGN KEY (assigned_team_id) REFERENCES teams(team_id)
+ CONSTRAINT fk_complaint_team FOREIGN KEY (assigned_team_id) REFERENCES teams(team_id),
+ CONSTRAINT fk_complaint_assignee FOREIGN KEY (assigned_employee_id) REFERENCES employees(employee_id)
 );
 CREATE TABLE IF NOT EXISTS complaint_comments (
  comment_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, complaint_id BIGINT UNSIGNED NOT NULL,
@@ -62,6 +63,6 @@ CREATE TABLE IF NOT EXISTS complaint_service_request_links (
 );
 INSERT INTO role_permissions (role_id,permission_id)
 SELECT r.role_id,p.permission_id FROM application_roles r JOIN permissions p
- ON p.permission_key IN ('complaint.create','complaint.read','complaint.update','complaint.comment','complaint.comment.internal','complaint.link')
+ ON p.permission_key IN ('complaint.create','complaint.read','complaint.update','complaint.comment','complaint.comment.internal','complaint.link','complaint.assign')
 WHERE r.role_name='Initial System Administrator' AND r.is_system_role=TRUE
 ON DUPLICATE KEY UPDATE permission_id=VALUES(permission_id);
