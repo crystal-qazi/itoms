@@ -116,7 +116,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
         if current_app.testing or not getattr(g, "employee_id", None):
             return
         module_by_blueprint = {
-            "incidents": "incidents", "grafana": "incidents", "sla_admin": "incidents",
+            "incidents": "incidents", "grafana": "incidents", "sla_admin": "incidents", "complaints": "complaints",
             "service_requests": "service_requests", "problems": "problems",
             "engineering_tasks": "engineering_tasks", "service_inventory": "service_inventory",
             "projects": "projects", "assets": "assets", "operations": "operations",
@@ -134,7 +134,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     def inject_system_settings_navigation():
         """Provide permission-aware admin navigation and configured module visibility."""
         module_keys = (
-            "incidents", "service_requests", "problems", "engineering_tasks",
+            "incidents", "complaints", "service_requests", "problems", "engineering_tasks",
             "service_inventory", "projects", "assets", "operations", "training",
             "vendors", "reports", "documents", "changes", "releases", "sqa",
             "notifications", "approvals",
@@ -195,6 +195,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     from itoms.web.auth import auth_bp
     from itoms.web.grafana import grafana_bp
     from itoms.web.incidents import incidents_bp
+    from itoms.web.complaints import complaints_bp
     from itoms.web.service_requests import service_requests_bp
     from itoms.web.engineering_tasks import engineering_tasks_bp
     from itoms.web.service_inventory import service_inventory_bp
@@ -222,6 +223,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(auth_bp)
     app.register_blueprint(grafana_bp)
     app.register_blueprint(incidents_bp)
+    app.register_blueprint(complaints_bp)
     app.register_blueprint(service_requests_bp)
     app.register_blueprint(engineering_tasks_bp)
     app.register_blueprint(service_inventory_bp)
