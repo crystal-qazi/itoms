@@ -750,3 +750,14 @@ Do not infer unrecorded framework versions, hosting, infrastructure, ORM, authen
 - Added native disclosure-group styling, navigation regression tests and `docs/architecture/ADMIN_INFORMATION_ARCHITECTURE.md` with domain menu taxonomy, Helpdesk lifecycle, workflows for existing domains, page UX contract and staged delivery plan.
 - Verification: changed files were fetched back from GitHub and inspected. Tests were added but not executed; no CI or browser acceptance is claimed. No new complaint-linking schema or workflow implementation was included in this navigation task.
 - Focused record: [ADMIN_NAVIGATION_WORKFLOW_2026-12-12.md](./ADMIN_NAVIGATION_WORKFLOW_2026-12-12.md). Dev commits: `2b0253c`, `be4a94b`, `b7bbf72`, `f7a5355`, `315d064`.
+
+
+## 2026-12-12 — Admin settings orientation and complaint architecture correction
+
+- Continued the user-requested integrated ITOMS work on existing `dev`; no branch was created.
+- Added a “Start here” guide to `itoms/templates/admin/system_settings.html` describing the supported setup order and clarifying the current scope of module settings, workflows, notification rules, approvals and role grants.
+- Corrected `docs/architecture/ADMIN_INFORMATION_ARCHITECTURE.md`: the approved many-to-many relationship requirement means Complaint must be a distinct employee-facing case aggregate, while linked Incidents and Service Requests retain their own lifecycle and remain the source of truth for technical work/fulfillment. The current Helpdesk Complaints navigation destination is still the Incidents queue and is not the final complaint data model.
+- Dev commits: settings orientation `3d4dc497258c338e1f555664d7075821de5c67b9`; architecture correction `de22f94a34725934848def39a21b9f8e00ac93b8`.
+- Both changed files were fetched back from GitHub and inspected. No automated tests, CI, browser/accessibility, or MySQL migration checks were run in this continuation; no runtime behavior or production readiness is claimed.
+- Remaining: distinct Complaint schema/service/routes/UI; audited, permission-checked many-to-many links to Incidents and Service Requests; requester-safe timeline, comments, attachments, SLA and resolution; authorization and MySQL integration tests; wider domain/admin usability acceptance.
+- Focused record: [ADMIN_SETTINGS_AND_COMPLAINT_ARCH_2026-12-12.md](./ADMIN_SETTINGS_AND_COMPLAINT_ARCH_2026-12-12.md). Memory record committed to `main` as `96a30159dfb80728b1f3c1ba8060e312e14c1007`.
