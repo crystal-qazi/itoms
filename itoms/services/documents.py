@@ -1252,7 +1252,7 @@ def attach_document_to_ticket(
         raise DocumentError("Ticket or document reference is invalid.")
 
     conn = get_connection()
-    cur = conn.cursor()
+    cur = conn.cursor(dictionary=True)
     try:
         # Verify the document exists and the caller can read it.
         cur.execute(
@@ -1333,7 +1333,7 @@ def detach_document_from_ticket(
         raise DocumentError("Ticket or document reference is invalid.")
 
     conn = get_connection()
-    cur = conn.cursor()
+    cur = conn.cursor(dictionary=True)
     try:
         cur.execute(
             """SELECT link_id, attached_by FROM ticket_document_links
