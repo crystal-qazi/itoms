@@ -145,6 +145,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                     "can_manage_directory": False,
                     "can_manage_role_permissions": False,
                     "can_read_audit": False,
+                    "can_manage_incident_sla": False,
                     "enabled_modules": {key: True for key in module_keys}}
         employee_id = getattr(g, "employee_id", None)
         if not employee_id:
@@ -165,6 +166,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
                 "can_manage_directory": has_permission(employee_id, "identity.directory.manage"),
                 "can_manage_role_permissions": has_permission(employee_id, "identity.roles.permissions.manage"),
                 "can_read_audit": has_permission(employee_id, "audit.read"),
+                "can_manage_incident_sla": has_permission(employee_id, "incident.sla.manage"),
                 "enabled_modules": {key: key in enabled for key in module_keys},
             }
         except Exception:
